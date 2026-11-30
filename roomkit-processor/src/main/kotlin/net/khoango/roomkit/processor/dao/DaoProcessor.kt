@@ -14,6 +14,7 @@ import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.query.QueryHandler
 import net.khoango.roomkit.processor.query.select.SelectAllHandler
+import net.khoango.roomkit.processor.query.select.SelectByIdHandler
 
 internal class DaoProcessor(
     codeGenerator: CodeGenerator,
@@ -21,7 +22,10 @@ internal class DaoProcessor(
     private val apiFeatures: ApiFeatures,
 ) {
     private val generator = DaoGenerator(codeGenerator, logger)
-    private val handlers: List<QueryHandler> = listOf(SelectAllHandler(logger))
+    private val handlers: List<QueryHandler> = listOf(
+        SelectAllHandler(logger),
+        SelectByIdHandler(logger),
+    )
     private val processedDaos = mutableSetOf<String>()
 
     fun process(resolver: Resolver): List<KSAnnotated> {

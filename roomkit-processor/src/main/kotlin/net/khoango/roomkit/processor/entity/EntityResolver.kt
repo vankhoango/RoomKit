@@ -2,6 +2,7 @@ package net.khoango.roomkit.processor.entity
 
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.Nullability
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.KSTypeReference
 import net.khoango.roomkit.processor.common.AnnotationNames
@@ -116,4 +117,31 @@ internal class EntityResolver {
         propertyName: String,
     ): EntityColumnModel? = resolveColumns(entity)
         .singleOrNull { it.propertyName == propertyName }
+    /** Resolves a nullable entity or Flow of a nullable entity. */
+    fun extractSingleEntityType(returnType: KSType): KSType? {
+        val type = if (returnType.declaration.qualifiedName?.asString() ==
+            "kotlinx.coroutines.flow.Flow") {
+            if (returnType.nullability != Nullability.NOT_NULL) return null
+            returnType.arguments.singleOrNull()?.type?.resolve() ?: return null
+        } else returnType
+        if (type.nullability != Nullability.NULLABLE) return null
+        val declaration = type.declaration as? KSClassDeclaration ?: return null
+        return type.takeIf { isEntity(declaration) }
+    }
+
+    /** Resolves one ordinary primary key; unsupported or ambiguous keys return null. */
+    fun resolvePrimaryKey(entity: KSClassDeclaration): EntityColumnModel? {
+        val columns = resolveColumns(entity)
+        val declaredKeys = (entity.findAnnotation(AnnotationNames.ROOM_ENTITY)
+            ?.argumentsByName()?.get("primaryKeys") as? List<*>)
+            .orEmpty().filterIsInstance<String>()
+        if (declaredKeys.isNotEmpty()) {
+            val key = declaredKeys.singleOrNull() ?: return null
+            return columns.singleOrNull { it.columnName == key }
+        }
+        val property = entity.getAllProperties()
+            .filter { it.hasAnnotation(AnnotationNames.ROOM_PRIMARY_KEY) }
+            .toList().singleOrNull() ?: return null
+        return columns.singleOrNull { it.propertyName == property.simpleName.asString() }
+    }
 }

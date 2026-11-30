@@ -5,6 +5,7 @@ import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectAll
+import net.khoango.roomkit.SelectById
 
 /**
  * RoomKit adds only the convenience query annotation.
@@ -32,4 +33,12 @@ interface JournalEntryDao {
 
     @SelectAll(limit = 0)
     fun observeEmpty(): Flow<List<JournalEntryEntity>>
+    @SelectById
+    suspend fun findById(id: Long): JournalEntryEntity?
+
+    @SelectById
+    fun observeById(id: Long): Flow<JournalEntryEntity?>
+
+    @SelectById
+    suspend fun findEntry(entryId: Long): JournalEntryEntity?
 }
