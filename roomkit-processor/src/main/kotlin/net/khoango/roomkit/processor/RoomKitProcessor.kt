@@ -17,6 +17,7 @@ import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.argumentsByName
 import net.khoango.roomkit.processor.common.findAnnotation
 import net.khoango.roomkit.processor.common.hasAnnotation
+import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.ClassKind
@@ -402,12 +403,6 @@ internal class RoomKitProcessor(
         return listType.arguments.singleOrNull()?.type?.resolve()
     }
 
-    private fun String.toKotlinStringLiteral(): String =
-        "\"" + replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\$", "\\\$")
-            .replace("\n", "\\n") + "\""
-
     private fun KSClassDeclaration.roomTableName(): String? {
         val annotation = findAnnotation(AnnotationNames.ROOM_ENTITY)
             ?: return null
@@ -589,4 +584,5 @@ internal class RoomKitProcessor(
             limit = limit,
         )
     }
+
 }
