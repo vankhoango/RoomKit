@@ -1,4 +1,6 @@
-# RoomKit – Simplify Android Room with annotations
+# RoomKit
+
+**Utility annotations for Android Room**
 
 ## SelectAll — Room vs. RoomKit
 
@@ -205,15 +207,17 @@ interface JournalEntryDao {
 }
 
 @RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
-abstract class SampleDatabase : RoomDatabase() {
+abstract class AppDatabase : RoomDatabase() {
     abstract fun journalEntries(): JournalEntryDao
 }
 ```
 
+RoomKit automatically generates `buildAppDatabase(context, name)` and `buildInMemoryAppDatabase(context)` in the package of `AppDatabase`. Both return `AppDatabase` and accept an optional Room builder configuration lambda. No manual factory implementation is needed.
+
 In a suspend function, with the generated factory in scope:
 
 ```kotlin
-val database = buildSampleDatabase(context, "journal.db")
+val database = buildAppDatabase(context, "app.db")
 val dao = database.journalEntries()
 val id = dao.insert(JournalEntryEntity(caption = "Hello RoomKit"))
 val deleted = dao.deleteById(id)
