@@ -51,12 +51,38 @@ internal class SelectAllHandler(
 
         val tableName = entityResolver.resolveTableName(entityDeclaration)
         val escapedTableName = tableName.replace("`", "``")
+        val options = extractSelectAllOptions(method) ?: return null
+
+        val orderByColumn = if (options.orderBy.isNotEmpty()) {
+            entityResolver.resolveColumn(entityDeclaration, options.orderBy)
+                ?: run {
+                    logger.error(
+                        "@SelectAll orderBy '${options.orderBy}' must reference a supported persisted property of ${entityDeclaration.simpleName.asString()}.",
+                        method,
+                    )
+                    return null
+                }
+        } else {
+            null
+        }
+
+        val query = buildString {
+            append("SELECT * FROM `$escapedTableName`")
+            if (orderByColumn != null) {
+                val escapedColumnName = orderByColumn.columnName.replace("`", "``")
+                append(" ORDER BY `$escapedColumnName`")
+                append(if (options.descending) " DESC" else " ASC")
+            }
+            if (options.limit >= 0) {
+                append(" LIMIT ${options.limit}")
+            }
+        }
         val returnType = returnTypeRef.resolve().toKotlinTypeName()
 
         return DaoMethodModel(
             name = method.simpleName.asString(),
             returnType = returnType,
-            query = "SELECT * FROM `$escapedTableName`",
+            query = query,
             isSuspend = Modifier.SUSPEND in method.modifiers,
         )
     }
@@ -92,7 +118,7 @@ internal class SelectAllHandler(
 
         if (descending && orderBy.isEmpty()) {
             logger.error(
-                "@SelectAll descending requires an orderBy column.",
+                "@SelectAll descending requires an orderBy property.",
                 function,
             )
             return null
