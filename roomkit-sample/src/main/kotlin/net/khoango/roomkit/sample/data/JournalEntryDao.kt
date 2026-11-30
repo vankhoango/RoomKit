@@ -3,6 +3,7 @@ package net.khoango.roomkit.sample.data
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
+import net.khoango.roomkit.Count
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectAll
 import net.khoango.roomkit.SelectById
@@ -56,4 +57,17 @@ interface JournalEntryDao {
     @SelectWhere("id", operator = WhereOperator.GREATER_THAN_OR_EQUAL,
         and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)], orderBy = "id")
     suspend fun findRange(min: Long, max: Long): List<JournalEntryEntity>
+    @Count(entity = JournalEntryEntity::class)
+    suspend fun countAll(): Long
+
+    @Count(entity = JournalEntryEntity::class)
+    fun observeCount(): Flow<Long>
+
+    @Count(entity = JournalEntryEntity::class, property = "caption")
+    suspend fun countByCaption(caption: String): Long
+
+    @Count(entity = JournalEntryEntity::class, property = "id",
+        operator = WhereOperator.GREATER_THAN_OR_EQUAL,
+        and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)])
+    suspend fun countRange(min: Long, max: Long): Long
 }
