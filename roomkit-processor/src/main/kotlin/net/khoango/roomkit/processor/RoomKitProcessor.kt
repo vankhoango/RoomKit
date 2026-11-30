@@ -20,7 +20,7 @@ import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
 import net.khoango.roomkit.processor.database.DatabaseModel
-import net.khoango.roomkit.processor.database.DaoAccessorModel
+import net.khoango.roomkit.processor.database.DatabaseAnalyzer
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
@@ -36,6 +36,7 @@ internal class RoomKitProcessor(
     private val processedDaos = mutableSetOf<String>()
 
     private val processedDatabases = mutableSetOf<String>()
+    private val databaseAnalyzer = DatabaseAnalyzer(logger)
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         val deferred = mutableListOf<KSAnnotated>()
@@ -83,7 +84,7 @@ internal class RoomKitProcessor(
                     return@forEach
                 }
 
-                val model = analyzeDatabase(database)
+                val model = databaseAnalyzer.analyze(database)
                     ?: return@forEach
 
                 generateDatabase(database, model)
@@ -382,124 +383,6 @@ internal class RoomKitProcessor(
             ?: return null
         val tableName = annotation.argumentsByName()["tableName"] as? String
         return tableName?.takeIf { it.isNotBlank() }
-    }
-
-    private fun analyzeDatabase(
-        database: KSClassDeclaration,
-    ): DatabaseModel? {
-        if (
-            database.classKind != ClassKind.CLASS ||
-            Modifier.ABSTRACT !in database.modifiers
-        ) {
-            logger.error(
-                "@RoomKitDatabase requires an abstract class.",
-                database,
-            )
-            return null
-        }
-
-        val qualifiedName = database.qualifiedName?.asString()
-            ?: return null
-
-        val annotation = database.findAnnotation(
-            AnnotationNames.ROOMKIT_DATABASE,
-        ) ?: return null
-
-        val arguments = annotation.argumentsByName()
-
-        val entities = (arguments["entities"] as? List<*>)
-            .orEmpty()
-            .mapNotNull {
-                (it as? KSType)
-                    ?.declaration
-                    ?.qualifiedName
-                    ?.asString()
-            }
-
-        val version = arguments["version"] as? Int ?: 0
-        val exportSchema = arguments["exportSchema"] as? Boolean
-            ?: true
-
-        if (entities.isEmpty()) {
-            logger.error(
-                "@RoomKitDatabase requires at least one entity.",
-                database,
-            )
-            return null
-        }
-
-        if (version < 1) {
-            logger.error(
-                "Database version must be greater than zero.",
-                database,
-            )
-            return null
-        }
-
-        val daoAccessors = mutableListOf<DaoAccessorModel>()
-
-        for (function in database.getDeclaredFunctions()) {
-            if (Modifier.ABSTRACT !in function.modifiers) {
-                continue
-            }
-
-            val returnType = function.returnType?.resolve()
-                ?: continue
-
-            val dao = returnType.declaration
-                    as? KSClassDeclaration ?: continue
-
-            if (!dao.hasAnnotation(AnnotationNames.ROOMKIT_DAO)) {
-                continue
-            }
-
-            if (
-                function.parameters.isNotEmpty() ||
-                function.typeParameters.isNotEmpty() ||
-                Modifier.SUSPEND in function.modifiers ||
-                returnType.nullability ==
-                com.google.devtools.ksp.symbol.Nullability.NULLABLE
-            ) {
-                logger.error(
-                    "RoomKit DAO accessors must be non-suspend, " +
-                            "non-generic, parameterless functions " +
-                            "with non-null return types.",
-                    function,
-                )
-                return null
-            }
-
-            val daoQualifiedName = dao.qualifiedName?.asString()
-                ?: return null
-
-            val generatedDaoName =
-                "${dao.packageName.asString()}." +
-                        "${dao.simpleName.asString()}_RoomKit"
-
-            daoAccessors += DaoAccessorModel(
-                name = function.simpleName.asString(),
-                returnType = daoQualifiedName,
-                generatedReturnType = generatedDaoName,
-            )
-        }
-
-        if (daoAccessors.isEmpty()) {
-            logger.error(
-                "No RoomKit DAO accessors found.",
-                database,
-            )
-            return null
-        }
-
-        return DatabaseModel(
-            packageName = database.packageName.asString(),
-            simpleName = database.simpleName.asString(),
-            qualifiedName = qualifiedName,
-            entities = entities,
-            version = version,
-            exportSchema = exportSchema,
-            daoAccessors = daoAccessors,
-        )
     }
 
     private data class SelectAllModel(
