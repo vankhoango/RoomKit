@@ -20,12 +20,7 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.buildApiFeatures
-
-private const val DAO_ANNOTATION = "net.khoango.roomkit.RoomKitDao"
-private const val SELECT_ALL_ANNOTATION = "net.khoango.roomkit.SelectAll"
-private const val ROOM_ENTITY_ANNOTATION = "androidx.room.Entity"
-private const val DATABASE_ANNOTATION = "net.khoango.roomkit.RoomKitDatabase"
-
+import net.khoango.roomkit.processor.common.AnnotationNames
 
 
 private data class DatabaseModel(
@@ -69,7 +64,7 @@ internal class RoomKitProcessor(
 
     override fun process(resolver: Resolver): List<com.google.devtools.ksp.symbol.KSAnnotated> {
         val deferred = mutableListOf<com.google.devtools.ksp.symbol.KSAnnotated>()
-        resolver.getSymbolsWithAnnotation(DAO_ANNOTATION).forEach { symbol ->
+        resolver.getSymbolsWithAnnotation(AnnotationNames.ROOMKIT_DAO).forEach { symbol ->
             val dao = symbol as? KSClassDeclaration
             if (dao == null) {
                 logger.error("@RoomKitDao can only be applied to an interface.", symbol)
@@ -89,7 +84,7 @@ internal class RoomKitProcessor(
             generateDao(dao)
         }
 
-        resolver.getSymbolsWithAnnotation(DATABASE_ANNOTATION)
+        resolver.getSymbolsWithAnnotation(AnnotationNames.ROOMKIT_DATABASE)
             .forEach { symbol ->
                 val database = symbol as? KSClassDeclaration
 
@@ -150,7 +145,7 @@ internal class RoomKitProcessor(
         }
 
         val selectMethods = dao.getDeclaredFunctions()
-            .filter { it.hasAnnotation(SELECT_ALL_ANNOTATION) }
+            .filter { it.hasAnnotation(AnnotationNames.SELECT_ALL) }
             .toList()
 
         if (selectMethods.isEmpty()) {
@@ -370,7 +365,7 @@ internal class RoomKitProcessor(
         }
 
         val entityDeclaration = entityType.declaration as? KSClassDeclaration
-        if (entityDeclaration == null || !entityDeclaration.hasAnnotation(ROOM_ENTITY_ANNOTATION)) {
+        if (entityDeclaration == null || !entityDeclaration.hasAnnotation(AnnotationNames.ROOM_ENTITY)) {
             logger.error("The @SelectAll element type must be annotated with androidx.room.Entity.", method)
             return null
         }
@@ -418,7 +413,7 @@ internal class RoomKitProcessor(
 
     private fun KSClassDeclaration.roomTableName(): String? {
         val entityAnnotation = annotations.firstOrNull { annotation ->
-            annotation.annotationType.resolve().declaration.qualifiedName?.asString() == ROOM_ENTITY_ANNOTATION
+            annotation.annotationType.resolve().declaration.qualifiedName?.asString() == AnnotationNames.ROOM_ENTITY
         } ?: return null
         val tableName = entityAnnotation.arguments
             .firstOrNull { it.name?.asString() == "tableName" }
@@ -456,7 +451,7 @@ internal class RoomKitProcessor(
         val annotation = database.annotations.firstOrNull {
             it.annotationType.resolve()
                 .declaration.qualifiedName?.asString() ==
-                    DATABASE_ANNOTATION
+                    AnnotationNames.ROOMKIT_DATABASE
         } ?: return null
 
         val arguments = annotation.arguments.associate {
@@ -508,7 +503,7 @@ internal class RoomKitProcessor(
             val isRoomKitDao = dao.annotations.any {
                 it.annotationType.resolve()
                     .declaration.qualifiedName?.asString() ==
-                        DAO_ANNOTATION
+                        AnnotationNames.ROOMKIT_DAO
             }
 
             if (!isRoomKitDao) continue
@@ -581,7 +576,7 @@ internal class RoomKitProcessor(
         val annotation = function.annotations.firstOrNull {
             it.annotationType.resolve()
                 .declaration.qualifiedName?.asString() ==
-                    SELECT_ALL_ANNOTATION
+                    AnnotationNames.SELECT_ALL
         } ?: return null
 
         val arguments = annotation.arguments.associate {
