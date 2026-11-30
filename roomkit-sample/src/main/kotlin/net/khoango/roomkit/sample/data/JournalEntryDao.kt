@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectAll
 import net.khoango.roomkit.SelectById
+import net.khoango.roomkit.SelectWhere
+import net.khoango.roomkit.WhereOperator
+import net.khoango.roomkit.WhereCondition
 
 /**
  * RoomKit adds only the convenience query annotation.
@@ -41,4 +44,16 @@ interface JournalEntryDao {
 
     @SelectById
     suspend fun findEntry(entryId: Long): JournalEntryEntity?
+    @SelectWhere("caption")
+    fun observeByCaption(caption: String): Flow<List<JournalEntryEntity>>
+
+    @SelectWhere("id", operator = WhereOperator.GREATER_THAN, orderBy = "id")
+    suspend fun findAfter(id: Long): List<JournalEntryEntity>
+
+    @SelectWhere("caption", operator = WhereOperator.LIKE, orderBy = "id", descending = true, limit = 5)
+    fun searchRecent(pattern: String): Flow<List<JournalEntryEntity>>
+
+    @SelectWhere("id", operator = WhereOperator.GREATER_THAN_OR_EQUAL,
+        and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)], orderBy = "id")
+    suspend fun findRange(min: Long, max: Long): List<JournalEntryEntity>
 }

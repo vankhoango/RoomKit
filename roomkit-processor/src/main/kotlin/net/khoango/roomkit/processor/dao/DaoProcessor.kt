@@ -15,6 +15,7 @@ import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.query.QueryHandler
 import net.khoango.roomkit.processor.query.select.SelectAllHandler
 import net.khoango.roomkit.processor.query.select.SelectByIdHandler
+import net.khoango.roomkit.processor.query.select.SelectWhereHandler
 
 internal class DaoProcessor(
     codeGenerator: CodeGenerator,
@@ -25,6 +26,7 @@ internal class DaoProcessor(
     private val handlers: List<QueryHandler> = listOf(
         SelectAllHandler(logger),
         SelectByIdHandler(logger),
+        SelectWhereHandler(logger),
     )
     private val processedDaos = mutableSetOf<String>()
 
