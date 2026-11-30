@@ -17,4 +17,19 @@ interface JournalEntryDao {
 
     @SelectAll
     fun observeAll(): Flow<List<JournalEntryEntity>>
+
+    @SelectAll(orderBy = "id")
+    fun observeAllAscending(): Flow<List<JournalEntryEntity>>
+
+    @SelectAll(orderBy = "id", descending = true)
+    fun observeAllDescending(): Flow<List<JournalEntryEntity>>
+
+    @SelectAll(orderBy = "id", descending = true, limit = 5)
+    fun observeLatestFive(): Flow<List<JournalEntryEntity>>
+
+    @SelectAll(limit = 3)
+    fun observeLimited(): Flow<List<JournalEntryEntity>>
+
+    @SelectAll(limit = 0)
+    fun observeEmpty(): Flow<List<JournalEntryEntity>>
 }
