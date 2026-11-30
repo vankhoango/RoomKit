@@ -11,8 +11,6 @@ import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
-import com.google.devtools.ksp.symbol.KSType
-import com.google.devtools.ksp.symbol.KSTypeReference
 import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.argumentsByName
 import net.khoango.roomkit.processor.common.findAnnotation
@@ -20,6 +18,7 @@ import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
 import net.khoango.roomkit.processor.database.DatabaseProcessor
+import net.khoango.roomkit.processor.entity.EntityResolver
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
@@ -32,6 +31,7 @@ internal class RoomKitProcessor(
 ) : SymbolProcessor {
 
     override val apiFeatures: ApiFeatures = buildApiFeatures {}
+    private val entityResolver = EntityResolver()
     private val processedDaos = mutableSetOf<String>()
 
     private val databaseProcessor = DatabaseProcessor(
@@ -134,7 +134,7 @@ internal class RoomKitProcessor(
             return null
         }
 
-        val entityType = extractEntityType(returnTypeRef)
+        val entityType = entityResolver.extractEntityType(returnTypeRef)
         if (entityType == null) {
             logger.error(
                 "Unsupported @SelectAll return type. Use List<Entity> or Flow<List<Entity>>.",
@@ -144,13 +144,12 @@ internal class RoomKitProcessor(
         }
 
         val entityDeclaration = entityType.declaration as? KSClassDeclaration
-        if (entityDeclaration == null || !entityDeclaration.hasAnnotation(AnnotationNames.ROOM_ENTITY)) {
+        if (entityDeclaration == null || !entityResolver.isEntity(entityDeclaration)) {
             logger.error("The @SelectAll element type must be annotated with androidx.room.Entity.", method)
             return null
         }
 
-        val tableName = entityDeclaration.roomTableName()
-            ?: entityDeclaration.simpleName.asString()
+        val tableName = entityResolver.resolveTableName(entityDeclaration)
         val escapedTableName = tableName.replace("`", "``")
         val returnType = returnTypeRef.resolve().toKotlinTypeName()
 
@@ -160,35 +159,6 @@ internal class RoomKitProcessor(
             query = "SELECT * FROM `$escapedTableName`",
             isSuspend = Modifier.SUSPEND in method.modifiers,
         )
-    }
-
-    /** Supports List<T> and Flow<List<T>> for the initial feasibility prototype. */
-    private fun extractEntityType(returnTypeReference: KSTypeReference): KSType? {
-        val returnType = returnTypeReference.resolve()
-        val returnDeclaration = returnType.declaration
-        val returnName = returnDeclaration.qualifiedName?.asString()
-
-        val listType = when (returnName) {
-            "kotlin.collections.List", "kotlin.collections.MutableList" -> returnType
-            "kotlinx.coroutines.flow.Flow" -> {
-                val flowArgument = returnType.arguments.singleOrNull()?.type ?: return null
-                val flowValueType = flowArgument.resolve()
-                val flowValueName = flowValueType.declaration.qualifiedName?.asString()
-                if (flowValueName != "kotlin.collections.List" &&
-                    flowValueName != "kotlin.collections.MutableList"
-                ) return null
-                flowValueType
-            }
-            else -> return null
-        }
-        return listType.arguments.singleOrNull()?.type?.resolve()
-    }
-
-    private fun KSClassDeclaration.roomTableName(): String? {
-        val annotation = findAnnotation(AnnotationNames.ROOM_ENTITY)
-            ?: return null
-        val tableName = annotation.argumentsByName()["tableName"] as? String
-        return tableName?.takeIf { it.isNotBlank() }
     }
 
     private data class SelectAllModel(
