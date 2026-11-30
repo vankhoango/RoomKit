@@ -2,6 +2,7 @@ package net.khoango.roomkit.processor.entity
 
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.KSTypeReference
 import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.argumentsByName
@@ -75,4 +76,44 @@ internal class EntityResolver {
         return tableName?.takeIf { it.isNotBlank() }
             ?: entity.simpleName.asString()
     }
+    /**
+     * Resolves ordinary, non-embedded entity properties.
+     * Room remains responsible for validating the actual persisted schema.
+     */
+    fun resolveColumns(entity: KSClassDeclaration): List<EntityColumnModel> {
+        val ignored = (entity.findAnnotation(AnnotationNames.ROOM_ENTITY)
+            ?.argumentsByName()?.get("ignoredColumns") as? List<*>)
+            .orEmpty().filterIsInstance<String>().toSet()
+
+        return entity.getAllProperties().mapNotNull { property ->
+            val propertyName = property.simpleName.asString()
+            if (property.hasAnnotation(AnnotationNames.ROOM_IGNORE) ||
+                property.hasAnnotation(AnnotationNames.ROOM_EMBEDDED) ||
+                property.hasAnnotation(AnnotationNames.ROOM_RELATION) ||
+                Modifier.JAVA_TRANSIENT in property.modifiers ||
+                property.extensionReceiver != null ||
+                !property.hasBackingField
+            ) {
+                return@mapNotNull null
+            }
+
+            val explicitName = property.findAnnotation(AnnotationNames.ROOM_COLUMN_INFO)
+                ?.argumentsByName()?.get("name") as? String
+            val columnName = explicitName?.takeUnless { it == "[field-name]" }
+                ?: propertyName
+
+            if (propertyName in ignored || columnName in ignored) {
+                return@mapNotNull null
+            }
+
+            EntityColumnModel(propertyName, columnName)
+        }.toList()
+    }
+
+    /** Resolves an exact Kotlin property name, rejecting ambiguous matches. */
+    fun resolveColumn(
+        entity: KSClassDeclaration,
+        propertyName: String,
+    ): EntityColumnModel? = resolveColumns(entity)
+        .singleOrNull { it.propertyName == propertyName }
 }
