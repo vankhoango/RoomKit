@@ -19,39 +19,13 @@ import net.khoango.roomkit.processor.common.findAnnotation
 import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
+import net.khoango.roomkit.processor.database.DatabaseModel
+import net.khoango.roomkit.processor.database.DaoAccessorModel
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.buildApiFeatures
-
-private data class DatabaseModel(
-    val packageName: String,
-    val simpleName: String,
-    val qualifiedName: String,
-    val entities: List<String>,
-    val version: Int,
-    val exportSchema: Boolean,
-    val daoAccessors: List<DaoAccessorModel>,
-) {
-    val generatedName: String
-        get() = "${simpleName}_RoomKit"
-
-    val factoryFileName: String
-        get() = "${simpleName}_RoomKitFactory"
-
-    val factoryFunctionName: String
-        get() = "build${simpleName}"
-
-    val inMemoryFactoryFunctionName: String
-        get() = "buildInMemory${simpleName}"
-}
-
-private data class DaoAccessorModel(
-    val name: String,
-    val returnType: String,
-    val generatedReturnType: String,
-)
 
 internal class RoomKitProcessor(
     private val codeGenerator: CodeGenerator,
