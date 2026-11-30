@@ -13,15 +13,16 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeReference
+import net.khoango.roomkit.processor.common.AnnotationNames
+import net.khoango.roomkit.processor.common.argumentsByName
+import net.khoango.roomkit.processor.common.findAnnotation
+import net.khoango.roomkit.processor.common.hasAnnotation
+import net.khoango.roomkit.processor.common.toKotlinTypeName
 import java.io.OutputStreamWriter
-import com.google.devtools.ksp.symbol.Nullability
-import com.google.devtools.ksp.symbol.Variance
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.buildApiFeatures
-import net.khoango.roomkit.processor.common.AnnotationNames
-
 
 private data class DatabaseModel(
     val packageName: String,
@@ -45,7 +46,6 @@ private data class DatabaseModel(
         get() = "buildInMemory${simpleName}"
 }
 
-
 private data class DaoAccessorModel(
     val name: String,
     val returnType: String,
@@ -62,15 +62,15 @@ internal class RoomKitProcessor(
 
     private val processedDatabases = mutableSetOf<String>()
 
-    override fun process(resolver: Resolver): List<com.google.devtools.ksp.symbol.KSAnnotated> {
-        val deferred = mutableListOf<com.google.devtools.ksp.symbol.KSAnnotated>()
+    override fun process(resolver: Resolver): List<KSAnnotated> {
+        val deferred = mutableListOf<KSAnnotated>()
         resolver.getSymbolsWithAnnotation(AnnotationNames.ROOMKIT_DAO).forEach { symbol ->
             val dao = symbol as? KSClassDeclaration
             if (dao == null) {
                 logger.error("@RoomKitDao can only be applied to an interface.", symbol)
                 return@forEach
             }
-            if (dao.classKind != com.google.devtools.ksp.symbol.ClassKind.INTERFACE) {
+            if (dao.classKind != ClassKind.INTERFACE) {
                 logger.error("@RoomKitDao can only be applied to an interface.", dao)
                 return@forEach
             }
@@ -189,7 +189,6 @@ internal class RoomKitProcessor(
         logger.info("RoomKit generated $packageName.$generatedName", dao)
     }
 
-
     private fun generateDatabase(
         database: KSClassDeclaration,
         model: DatabaseModel,
@@ -247,7 +246,6 @@ internal class RoomKitProcessor(
             database,
         )
     }
-
 
     private fun generateDatabaseFactory(
         database: KSClassDeclaration,
@@ -339,7 +337,6 @@ internal class RoomKitProcessor(
         )
     }
 
-
     private fun analyzeSelectAll(method: KSFunctionDeclaration): SelectAllModel? {
         if (method.parameters.isNotEmpty()) {
             logger.error("@SelectAll methods must not declare parameters in Phase 1.", method)
@@ -412,24 +409,11 @@ internal class RoomKitProcessor(
             .replace("\n", "\\n") + "\""
 
     private fun KSClassDeclaration.roomTableName(): String? {
-        val entityAnnotation = annotations.firstOrNull { annotation ->
-            annotation.annotationType.resolve().declaration.qualifiedName?.asString() == AnnotationNames.ROOM_ENTITY
-        } ?: return null
-        val tableName = entityAnnotation.arguments
-            .firstOrNull { it.name?.asString() == "tableName" }
-            ?.value as? String
+        val annotation = findAnnotation(AnnotationNames.ROOM_ENTITY)
+            ?: return null
+        val tableName = annotation.argumentsByName()["tableName"] as? String
         return tableName?.takeIf { it.isNotBlank() }
     }
-
-    private fun KSFunctionDeclaration.hasAnnotation(qualifiedName: String): Boolean =
-        annotations.any {
-            it.annotationType.resolve().declaration.qualifiedName?.asString() == qualifiedName
-        }
-
-    private fun KSClassDeclaration.hasAnnotation(qualifiedName: String): Boolean =
-        annotations.any {
-            it.annotationType.resolve().declaration.qualifiedName?.asString() == qualifiedName
-        }
 
     private fun analyzeDatabase(
         database: KSClassDeclaration,
@@ -448,15 +432,11 @@ internal class RoomKitProcessor(
         val qualifiedName = database.qualifiedName?.asString()
             ?: return null
 
-        val annotation = database.annotations.firstOrNull {
-            it.annotationType.resolve()
-                .declaration.qualifiedName?.asString() ==
-                    AnnotationNames.ROOMKIT_DATABASE
-        } ?: return null
+        val annotation = database.findAnnotation(
+            AnnotationNames.ROOMKIT_DATABASE,
+        ) ?: return null
 
-        val arguments = annotation.arguments.associate {
-            it.name?.asString() to it.value
-        }
+        val arguments = annotation.argumentsByName()
 
         val entities = (arguments["entities"] as? List<*>)
             .orEmpty()
@@ -500,13 +480,9 @@ internal class RoomKitProcessor(
             val dao = returnType.declaration
                     as? KSClassDeclaration ?: continue
 
-            val isRoomKitDao = dao.annotations.any {
-                it.annotationType.resolve()
-                    .declaration.qualifiedName?.asString() ==
-                        AnnotationNames.ROOMKIT_DAO
+            if (!dao.hasAnnotation(AnnotationNames.ROOMKIT_DAO)) {
+                continue
             }
-
-            if (!isRoomKitDao) continue
 
             if (
                 function.parameters.isNotEmpty() ||
@@ -573,15 +549,11 @@ internal class RoomKitProcessor(
     private fun extractSelectAllOptions(
         function: KSFunctionDeclaration,
     ): SelectAllOptions? {
-        val annotation = function.annotations.firstOrNull {
-            it.annotationType.resolve()
-                .declaration.qualifiedName?.asString() ==
-                    AnnotationNames.SELECT_ALL
-        } ?: return null
+        val annotation = function.findAnnotation(
+            AnnotationNames.SELECT_ALL,
+        ) ?: return null
 
-        val arguments = annotation.arguments.associate {
-            it.name?.asString() to it.value
-        }
+        val arguments = annotation.argumentsByName()
 
         val orderBy = arguments["orderBy"] as? String ?: ""
         val descending = arguments["descending"] as? Boolean ?: false
@@ -617,47 +589,4 @@ internal class RoomKitProcessor(
             limit = limit,
         )
     }
-
-
 }
-
-
-private fun KSType.toKotlinTypeName(): String {
-    val qualifiedName = declaration.qualifiedName?.asString()
-        ?: declaration.simpleName.asString()
-
-    val typeArguments = if (arguments.isEmpty()) {
-        ""
-    } else {
-        arguments.joinToString(
-            separator = ", ",
-            prefix = "<",
-            postfix = ">",
-        ) { argument ->
-            val argumentType = argument.type
-
-            if (argument.variance == Variance.STAR ||
-                argumentType == null
-            ) {
-                "*"
-            } else {
-                val typeName = argumentType.resolve().toKotlinTypeName()
-
-                when (argument.variance) {
-                    Variance.COVARIANT -> "out $typeName"
-                    Variance.CONTRAVARIANT -> "in $typeName"
-                    else -> typeName
-                }
-            }
-        }
-    }
-
-    val nullableSuffix = if (nullability == Nullability.NULLABLE) {
-        "?"
-    } else {
-        ""
-    }
-
-    return "$qualifiedName$typeArguments$nullableSuffix"
-}
-
