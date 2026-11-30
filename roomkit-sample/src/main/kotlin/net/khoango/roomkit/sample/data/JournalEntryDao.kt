@@ -4,6 +4,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.Count
+import net.khoango.roomkit.DeleteAll
 import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectAll
@@ -88,4 +89,10 @@ interface JournalEntryDao {
         and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)],
     )
     suspend fun existsInRange(min: Long, max: Long): Boolean
+
+    @DeleteAll(entity = JournalEntryEntity::class)
+    suspend fun deleteAll(): Int
+
+    @DeleteAll(entity = JournalEntryEntity::class)
+    suspend fun clear()
 }

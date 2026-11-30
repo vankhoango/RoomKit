@@ -3,6 +3,7 @@ package net.khoango.roomkit.processor.common
 internal object AnnotationNames {
     const val ROOMKIT_DAO = "net.khoango.roomkit.RoomKitDao"
     const val ROOMKIT_DATABASE = "net.khoango.roomkit.RoomKitDatabase"
+    const val DELETE_ALL = "net.khoango.roomkit.DeleteAll"
     const val EXISTS = "net.khoango.roomkit.Exists"
     const val COUNT = "net.khoango.roomkit.Count"
     const val SELECT_ALL = "net.khoango.roomkit.SelectAll"
