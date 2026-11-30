@@ -5,6 +5,7 @@ import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.Count
 import net.khoango.roomkit.DeleteAll
+import net.khoango.roomkit.DeleteById
 import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectAll
@@ -95,4 +96,9 @@ interface JournalEntryDao {
 
     @DeleteAll(entity = JournalEntryEntity::class)
     suspend fun clear()
+    @DeleteById(entity = JournalEntryEntity::class)
+    suspend fun deleteById(id: Long): Int
+
+    @DeleteById(entity = JournalEntryEntity::class)
+    suspend fun removeEntry(entryId: Long)
 }

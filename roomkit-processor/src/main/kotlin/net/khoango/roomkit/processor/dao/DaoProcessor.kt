@@ -14,6 +14,7 @@ import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.query.QueryHandler
 import net.khoango.roomkit.processor.query.delete.DeleteAllHandler
+import net.khoango.roomkit.processor.query.delete.DeleteByIdHandler
 import net.khoango.roomkit.processor.query.select.CountHandler
 import net.khoango.roomkit.processor.query.select.ExistsHandler
 import net.khoango.roomkit.processor.query.select.SelectAllHandler
@@ -33,6 +34,7 @@ internal class DaoProcessor(
         CountHandler(logger),
         ExistsHandler(logger),
         DeleteAllHandler(logger),
+        DeleteByIdHandler(logger),
     )
     private val processedDaos = mutableSetOf<String>()
 
