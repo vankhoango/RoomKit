@@ -19,9 +19,7 @@ import net.khoango.roomkit.processor.common.findAnnotation
 import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
-import net.khoango.roomkit.processor.database.DatabaseGenerator
-import net.khoango.roomkit.processor.database.DatabaseFactoryGenerator
-import net.khoango.roomkit.processor.database.DatabaseAnalyzer
+import net.khoango.roomkit.processor.database.DatabaseProcessor
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
@@ -36,10 +34,11 @@ internal class RoomKitProcessor(
     override val apiFeatures: ApiFeatures = buildApiFeatures {}
     private val processedDaos = mutableSetOf<String>()
 
-    private val processedDatabases = mutableSetOf<String>()
-    private val databaseAnalyzer = DatabaseAnalyzer(logger)
-    private val databaseGenerator = DatabaseGenerator(codeGenerator, logger)
-    private val databaseFactoryGenerator = DatabaseFactoryGenerator(codeGenerator, logger)
+    private val databaseProcessor = DatabaseProcessor(
+        codeGenerator = codeGenerator,
+        logger = logger,
+        apiFeatures = apiFeatures,
+    )
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         val deferred = mutableListOf<KSAnnotated>()
@@ -63,55 +62,7 @@ internal class RoomKitProcessor(
             generateDao(dao)
         }
 
-        resolver.getSymbolsWithAnnotation(AnnotationNames.ROOMKIT_DATABASE)
-            .forEach { symbol ->
-                val database = symbol as? KSClassDeclaration
-
-                if (database == null) {
-                    logger.error(
-                        "@RoomKitDatabase requires a class.",
-                        symbol,
-                    )
-                    return@forEach
-                }
-
-                val name = database.qualifiedName?.asString()
-                    ?: return@forEach
-
-                if (name in processedDatabases) {
-                    return@forEach
-                }
-
-                if (!database.validate(apiFeatures = apiFeatures)) {
-                    deferred += database
-                    return@forEach
-                }
-
-                val model = databaseAnalyzer.analyze(database)
-                    ?: return@forEach
-
-                databaseGenerator.generate(database, model)
-                databaseFactoryGenerator.generate(database, model)
-
-                processedDatabases += name
-
-                logger.info(
-                    "RoomKit database discovered: " +
-                            model.qualifiedName,
-                    database,
-                )
-
-                logger.info("  Entities: ${model.entities}")
-                logger.info("  Version: ${model.version}")
-                logger.info("  Export schema: ${model.exportSchema}")
-
-                model.daoAccessors.forEach { accessor ->
-                    logger.info(
-                        "  DAO: ${accessor.name} -> " +
-                                accessor.generatedReturnType,
-                    )
-                }
-            }
+        deferred += databaseProcessor.process(resolver)
 
         return deferred
     }
