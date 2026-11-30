@@ -19,7 +19,8 @@ import net.khoango.roomkit.processor.common.findAnnotation
 import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
-import net.khoango.roomkit.processor.database.DatabaseModel
+import net.khoango.roomkit.processor.database.DatabaseGenerator
+import net.khoango.roomkit.processor.database.DatabaseFactoryGenerator
 import net.khoango.roomkit.processor.database.DatabaseAnalyzer
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.ClassKind
@@ -37,6 +38,8 @@ internal class RoomKitProcessor(
 
     private val processedDatabases = mutableSetOf<String>()
     private val databaseAnalyzer = DatabaseAnalyzer(logger)
+    private val databaseGenerator = DatabaseGenerator(codeGenerator, logger)
+    private val databaseFactoryGenerator = DatabaseFactoryGenerator(codeGenerator, logger)
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         val deferred = mutableListOf<KSAnnotated>()
@@ -87,8 +90,8 @@ internal class RoomKitProcessor(
                 val model = databaseAnalyzer.analyze(database)
                     ?: return@forEach
 
-                generateDatabase(database, model)
-                generateDatabaseFactory(database, model)
+                databaseGenerator.generate(database, model)
+                databaseFactoryGenerator.generate(database, model)
 
                 processedDatabases += name
 
@@ -163,154 +166,6 @@ internal class RoomKitProcessor(
             writer.appendLine("}")
         }
         logger.info("RoomKit generated $packageName.$generatedName", dao)
-    }
-
-    private fun generateDatabase(
-        database: KSClassDeclaration,
-        model: DatabaseModel,
-    ) {
-        val sourceFile = requireNotNull(database.containingFile)
-
-        val content = buildString {
-            if (model.packageName.isNotEmpty()) {
-                appendLine("package ${model.packageName}")
-                appendLine()
-            }
-
-            appendLine("@androidx.room.Database(")
-            appendLine("    entities = [")
-
-            model.entities.forEach { entity ->
-                appendLine("        $entity::class,")
-            }
-
-            appendLine("    ],")
-            appendLine("    version = ${model.version},")
-            appendLine("    exportSchema = ${model.exportSchema},")
-            appendLine(")")
-            appendLine(
-                "public abstract class ${model.generatedName} : " +
-                        "${model.qualifiedName}() {"
-            )
-
-            model.daoAccessors.forEach { accessor ->
-                appendLine(
-                    "    public abstract override fun " +
-                            "${accessor.name}(): " +
-                            accessor.generatedReturnType
-                )
-            }
-
-            appendLine("}")
-        }
-
-        codeGenerator.createNewFile(
-            dependencies = Dependencies(
-                aggregating = true,
-                sourceFile,
-            ),
-            packageName = model.packageName,
-            fileName = model.generatedName,
-            extensionName = "kt",
-        ).bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.write(content)
-        }
-
-        logger.info(
-            "RoomKit generated database: " +
-                    model.generatedName,
-            database,
-        )
-    }
-
-    private fun generateDatabaseFactory(
-        database: KSClassDeclaration,
-        model: DatabaseModel,
-    ) {
-        val sourceFile = requireNotNull(database.containingFile)
-
-        val content = buildString {
-            if (model.packageName.isNotEmpty()) {
-                appendLine("package ${model.packageName}")
-                appendLine()
-            }
-
-            appendLine("import android.content.Context")
-            appendLine("import androidx.room.Room")
-            appendLine("import androidx.room.RoomDatabase")
-            appendLine()
-
-            // Persistent database factory
-            appendLine(
-                "public fun ${model.factoryFunctionName}("
-            )
-            appendLine("    context: Context,")
-            appendLine("    name: String,")
-            appendLine(
-                "    configure: RoomDatabase.Builder" +
-                        "<${model.qualifiedName}>.() -> Unit = {},"
-            )
-            appendLine("): ${model.qualifiedName} {")
-            appendLine("    return Room.databaseBuilder(")
-            appendLine("        context,")
-            appendLine(
-                "        ${model.generatedName}::class.java,"
-            )
-            appendLine("        name,")
-            appendLine("    ).let { builder ->")
-            appendLine("        @Suppress(\"UNCHECKED_CAST\")")
-            appendLine(
-                "        val publicBuilder = builder as " +
-                        "RoomDatabase.Builder<${model.qualifiedName}>"
-            )
-            appendLine("        publicBuilder.apply(configure).build()")
-            appendLine("    }")
-            appendLine("}")
-            appendLine()
-
-            // In-memory database factory
-            appendLine(
-                "public fun ${model.inMemoryFactoryFunctionName}("
-            )
-            appendLine("    context: Context,")
-            appendLine(
-                "    configure: RoomDatabase.Builder" +
-                        "<${model.qualifiedName}>.() -> Unit = {},"
-            )
-            appendLine("): ${model.qualifiedName} {")
-            appendLine("    return Room.inMemoryDatabaseBuilder(")
-            appendLine("        context,")
-            appendLine(
-                "        ${model.generatedName}::class.java,"
-            )
-            appendLine("    ).let { builder ->")
-            appendLine("        @Suppress(\"UNCHECKED_CAST\")")
-            appendLine(
-                "        val publicBuilder = builder as " +
-                        "RoomDatabase.Builder<${model.qualifiedName}>"
-            )
-            appendLine("        publicBuilder.apply(configure).build()")
-            appendLine("    }")
-            appendLine("}")
-        }
-
-        codeGenerator.createNewFile(
-            dependencies = Dependencies(
-                aggregating = true,
-                sourceFile,
-            ),
-            packageName = model.packageName,
-            fileName = model.factoryFileName,
-            extensionName = "kt",
-        ).bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.write(content)
-        }
-
-        logger.info(
-            "RoomKit generated database factory: " +
-                    model.factoryFileName,
-            database,
-        )
     }
 
     private fun analyzeSelectAll(method: KSFunctionDeclaration): SelectAllModel? {
