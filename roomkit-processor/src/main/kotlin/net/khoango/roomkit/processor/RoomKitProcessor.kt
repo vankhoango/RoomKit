@@ -17,6 +17,7 @@ import net.khoango.roomkit.processor.common.findAnnotation
 import net.khoango.roomkit.processor.common.hasAnnotation
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
 import net.khoango.roomkit.processor.common.toKotlinTypeName
+import net.khoango.roomkit.processor.dao.DaoMethodModel
 import net.khoango.roomkit.processor.database.DatabaseProcessor
 import net.khoango.roomkit.processor.entity.EntityResolver
 import java.io.OutputStreamWriter
@@ -119,7 +120,7 @@ internal class RoomKitProcessor(
         logger.info("RoomKit generated $packageName.$generatedName", dao)
     }
 
-    private fun analyzeSelectAll(method: KSFunctionDeclaration): SelectAllModel? {
+    private fun analyzeSelectAll(method: KSFunctionDeclaration): DaoMethodModel? {
         if (method.parameters.isNotEmpty()) {
             logger.error("@SelectAll methods must not declare parameters in Phase 1.", method)
             return null
@@ -153,20 +154,13 @@ internal class RoomKitProcessor(
         val escapedTableName = tableName.replace("`", "``")
         val returnType = returnTypeRef.resolve().toKotlinTypeName()
 
-        return SelectAllModel(
+        return DaoMethodModel(
             name = method.simpleName.asString(),
             returnType = returnType,
             query = "SELECT * FROM `$escapedTableName`",
             isSuspend = Modifier.SUSPEND in method.modifiers,
         )
     }
-
-    private data class SelectAllModel(
-        val name: String,
-        val returnType: String,
-        val query: String,
-        val isSuspend: Boolean,
-    )
 
     private data class SelectAllOptions(
         val orderBy: String,
