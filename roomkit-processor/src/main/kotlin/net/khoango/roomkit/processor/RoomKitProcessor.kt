@@ -16,10 +16,46 @@ import com.google.devtools.ksp.symbol.KSTypeReference
 import java.io.OutputStreamWriter
 import com.google.devtools.ksp.symbol.Nullability
 import com.google.devtools.ksp.symbol.Variance
+import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.symbol.KSAnnotated
+import com.google.devtools.ksp.ApiFeatures
+import com.google.devtools.ksp.buildApiFeatures
 
 private const val DAO_ANNOTATION = "net.khoango.roomkit.RoomKitDao"
 private const val SELECT_ALL_ANNOTATION = "net.khoango.roomkit.SelectAll"
 private const val ROOM_ENTITY_ANNOTATION = "androidx.room.Entity"
+private const val DATABASE_ANNOTATION = "net.khoango.roomkit.RoomKitDatabase"
+
+
+
+private data class DatabaseModel(
+    val packageName: String,
+    val simpleName: String,
+    val qualifiedName: String,
+    val entities: List<String>,
+    val version: Int,
+    val exportSchema: Boolean,
+    val daoAccessors: List<DaoAccessorModel>,
+) {
+    val generatedName: String
+        get() = "${simpleName}_RoomKit"
+
+    val factoryFileName: String
+        get() = "${simpleName}_RoomKitFactory"
+
+    val factoryFunctionName: String
+        get() = "build${simpleName}"
+
+    val inMemoryFactoryFunctionName: String
+        get() = "buildInMemory${simpleName}"
+}
+
+
+private data class DaoAccessorModel(
+    val name: String,
+    val returnType: String,
+    val generatedReturnType: String,
+)
 
 internal class RoomKitProcessor(
     private val codeGenerator: CodeGenerator,
@@ -27,6 +63,8 @@ internal class RoomKitProcessor(
 ) : SymbolProcessor {
 
     private val processedDaos = mutableSetOf<String>()
+
+    private val processedDatabases = mutableSetOf<String>()
 
     override fun process(resolver: Resolver): List<com.google.devtools.ksp.symbol.KSAnnotated> {
         val deferred = mutableListOf<com.google.devtools.ksp.symbol.KSAnnotated>()
@@ -49,6 +87,57 @@ internal class RoomKitProcessor(
             if (daoName != null) processedDaos += daoName
             generateDao(dao)
         }
+
+        resolver.getSymbolsWithAnnotation(DATABASE_ANNOTATION)
+            .forEach { symbol ->
+                val database = symbol as? KSClassDeclaration
+
+                if (database == null) {
+                    logger.error(
+                        "@RoomKitDatabase requires a class.",
+                        symbol,
+                    )
+                    return@forEach
+                }
+
+                val name = database.qualifiedName?.asString()
+                    ?: return@forEach
+
+                if (name in processedDatabases) {
+                    return@forEach
+                }
+
+                if (!database.validate()) {
+                    deferred += database
+                    return@forEach
+                }
+
+                val model = analyzeDatabase(database)
+                    ?: return@forEach
+
+                generateDatabase(database, model)
+                generateDatabaseFactory(database, model)
+
+                processedDatabases += name
+
+                logger.info(
+                    "RoomKit database discovered: " +
+                            model.qualifiedName,
+                    database,
+                )
+
+                logger.info("  Entities: ${model.entities}")
+                logger.info("  Version: ${model.version}")
+                logger.info("  Export schema: ${model.exportSchema}")
+
+                model.daoAccessors.forEach { accessor ->
+                    logger.info(
+                        "  DAO: ${accessor.name} -> " +
+                                accessor.generatedReturnType,
+                    )
+                }
+            }
+
         return deferred
     }
 
@@ -103,6 +192,157 @@ internal class RoomKitProcessor(
         }
         logger.info("RoomKit generated $packageName.$generatedName", dao)
     }
+
+
+    private fun generateDatabase(
+        database: KSClassDeclaration,
+        model: DatabaseModel,
+    ) {
+        val sourceFile = requireNotNull(database.containingFile)
+
+        val content = buildString {
+            if (model.packageName.isNotEmpty()) {
+                appendLine("package ${model.packageName}")
+                appendLine()
+            }
+
+            appendLine("@androidx.room.Database(")
+            appendLine("    entities = [")
+
+            model.entities.forEach { entity ->
+                appendLine("        $entity::class,")
+            }
+
+            appendLine("    ],")
+            appendLine("    version = ${model.version},")
+            appendLine("    exportSchema = ${model.exportSchema},")
+            appendLine(")")
+            appendLine(
+                "public abstract class ${model.generatedName} : " +
+                        "${model.qualifiedName}() {"
+            )
+
+            model.daoAccessors.forEach { accessor ->
+                appendLine(
+                    "    public abstract override fun " +
+                            "${accessor.name}(): " +
+                            accessor.generatedReturnType
+                )
+            }
+
+            appendLine("}")
+        }
+
+        codeGenerator.createNewFile(
+            dependencies = Dependencies(
+                aggregating = true,
+                sourceFile,
+            ),
+            packageName = model.packageName,
+            fileName = model.generatedName,
+            extensionName = "kt",
+        ).bufferedWriter(Charsets.UTF_8).use { writer ->
+            writer.write(content)
+        }
+
+        logger.info(
+            "RoomKit generated database: " +
+                    model.generatedName,
+            database,
+        )
+    }
+
+
+    private fun generateDatabaseFactory(
+        database: KSClassDeclaration,
+        model: DatabaseModel,
+    ) {
+        val sourceFile = requireNotNull(database.containingFile)
+
+        val content = buildString {
+            if (model.packageName.isNotEmpty()) {
+                appendLine("package ${model.packageName}")
+                appendLine()
+            }
+
+            appendLine("import android.content.Context")
+            appendLine("import androidx.room.Room")
+            appendLine("import androidx.room.RoomDatabase")
+            appendLine()
+
+            // Persistent database factory
+            appendLine(
+                "public fun ${model.factoryFunctionName}("
+            )
+            appendLine("    context: Context,")
+            appendLine("    name: String,")
+            appendLine(
+                "    configure: RoomDatabase.Builder" +
+                        "<${model.qualifiedName}>.() -> Unit = {},"
+            )
+            appendLine("): ${model.qualifiedName} {")
+            appendLine("    return Room.databaseBuilder(")
+            appendLine("        context,")
+            appendLine(
+                "        ${model.generatedName}::class.java,"
+            )
+            appendLine("        name,")
+            appendLine("    ).let { builder ->")
+            appendLine("        @Suppress(\"UNCHECKED_CAST\")")
+            appendLine(
+                "        val publicBuilder = builder as " +
+                        "RoomDatabase.Builder<${model.qualifiedName}>"
+            )
+            appendLine("        publicBuilder.apply(configure).build()")
+            appendLine("    }")
+            appendLine("}")
+            appendLine()
+
+            // In-memory database factory
+            appendLine(
+                "public fun ${model.inMemoryFactoryFunctionName}("
+            )
+            appendLine("    context: Context,")
+            appendLine(
+                "    configure: RoomDatabase.Builder" +
+                        "<${model.qualifiedName}>.() -> Unit = {},"
+            )
+            appendLine("): ${model.qualifiedName} {")
+            appendLine("    return Room.inMemoryDatabaseBuilder(")
+            appendLine("        context,")
+            appendLine(
+                "        ${model.generatedName}::class.java,"
+            )
+            appendLine("    ).let { builder ->")
+            appendLine("        @Suppress(\"UNCHECKED_CAST\")")
+            appendLine(
+                "        val publicBuilder = builder as " +
+                        "RoomDatabase.Builder<${model.qualifiedName}>"
+            )
+            appendLine("        publicBuilder.apply(configure).build()")
+            appendLine("    }")
+            appendLine("}")
+        }
+
+        codeGenerator.createNewFile(
+            dependencies = Dependencies(
+                aggregating = true,
+                sourceFile,
+            ),
+            packageName = model.packageName,
+            fileName = model.factoryFileName,
+            extensionName = "kt",
+        ).bufferedWriter(Charsets.UTF_8).use { writer ->
+            writer.write(content)
+        }
+
+        logger.info(
+            "RoomKit generated database factory: " +
+                    model.factoryFileName,
+            database,
+        )
+    }
+
 
     private fun analyzeSelectAll(method: KSFunctionDeclaration): SelectAllModel? {
         if (method.parameters.isNotEmpty()) {
@@ -201,6 +441,134 @@ internal class RoomKitProcessor(
         val query: String,
         val isSuspend: Boolean,
     )
+
+
+    private fun analyzeDatabase(
+        database: KSClassDeclaration,
+    ): DatabaseModel? {
+        if (
+            database.classKind != ClassKind.CLASS ||
+            Modifier.ABSTRACT !in database.modifiers
+        ) {
+            logger.error(
+                "@RoomKitDatabase requires an abstract class.",
+                database,
+            )
+            return null
+        }
+
+        val qualifiedName = database.qualifiedName?.asString()
+            ?: return null
+
+        val annotation = database.annotations.firstOrNull {
+            it.annotationType.resolve()
+                .declaration.qualifiedName?.asString() ==
+                    DATABASE_ANNOTATION
+        } ?: return null
+
+        val arguments = annotation.arguments.associate {
+            it.name?.asString() to it.value
+        }
+
+        val entities = (arguments["entities"] as? List<*>)
+            .orEmpty()
+            .mapNotNull {
+                (it as? KSType)
+                    ?.declaration
+                    ?.qualifiedName
+                    ?.asString()
+            }
+
+        val version = arguments["version"] as? Int ?: 0
+        val exportSchema = arguments["exportSchema"] as? Boolean
+            ?: true
+
+        if (entities.isEmpty()) {
+            logger.error(
+                "@RoomKitDatabase requires at least one entity.",
+                database,
+            )
+            return null
+        }
+
+        if (version < 1) {
+            logger.error(
+                "Database version must be greater than zero.",
+                database,
+            )
+            return null
+        }
+
+        val daoAccessors = mutableListOf<DaoAccessorModel>()
+
+        for (function in database.getDeclaredFunctions()) {
+            if (Modifier.ABSTRACT !in function.modifiers) {
+                continue
+            }
+
+            val returnType = function.returnType?.resolve()
+                ?: continue
+
+            val dao = returnType.declaration
+                    as? KSClassDeclaration ?: continue
+
+            val isRoomKitDao = dao.annotations.any {
+                it.annotationType.resolve()
+                    .declaration.qualifiedName?.asString() ==
+                        DAO_ANNOTATION
+            }
+
+            if (!isRoomKitDao) continue
+
+            if (
+                function.parameters.isNotEmpty() ||
+                function.typeParameters.isNotEmpty() ||
+                Modifier.SUSPEND in function.modifiers ||
+                returnType.nullability ==
+                com.google.devtools.ksp.symbol.Nullability.NULLABLE
+            ) {
+                logger.error(
+                    "RoomKit DAO accessors must be non-suspend, " +
+                            "non-generic, parameterless functions " +
+                            "with non-null return types.",
+                    function,
+                )
+                return null
+            }
+
+            val daoQualifiedName = dao.qualifiedName?.asString()
+                ?: return null
+
+            val generatedDaoName =
+                "${dao.packageName.asString()}." +
+                        "${dao.simpleName.asString()}_RoomKit"
+
+            daoAccessors += DaoAccessorModel(
+                name = function.simpleName.asString(),
+                returnType = daoQualifiedName,
+                generatedReturnType = generatedDaoName,
+            )
+        }
+
+        if (daoAccessors.isEmpty()) {
+            logger.error(
+                "No RoomKit DAO accessors found.",
+                database,
+            )
+            return null
+        }
+
+        return DatabaseModel(
+            packageName = database.packageName.asString(),
+            simpleName = database.simpleName.asString(),
+            qualifiedName = qualifiedName,
+            entities = entities,
+            version = version,
+            exportSchema = exportSchema,
+            daoAccessors = daoAccessors,
+        )
+    }
+
 }
 
 

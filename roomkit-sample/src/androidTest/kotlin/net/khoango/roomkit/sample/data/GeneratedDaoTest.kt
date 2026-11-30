@@ -1,7 +1,6 @@
 package net.khoango.roomkit.sample.data
 
 import android.content.Context
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
@@ -19,9 +18,7 @@ class GeneratedDaoTest {
     @Before
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = Room.inMemoryDatabaseBuilder(context, SampleDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
+        database = buildInMemorySampleDatabase(context)
     }
 
     @After

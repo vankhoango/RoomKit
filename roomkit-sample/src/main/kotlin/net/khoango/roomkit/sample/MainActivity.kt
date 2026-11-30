@@ -4,13 +4,12 @@ import android.os.Bundle
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.room.Room
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.khoango.roomkit.sample.data.JournalEntryEntity
 import net.khoango.roomkit.sample.data.SampleDatabase
-
+import net.khoango.roomkit.sample.data.buildSampleDatabase
 /**
  * Demonstrates standard Room @Insert and RoomKit @SelectAll on one DAO.
  */
@@ -27,11 +26,11 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(output)
 
-        database = Room.databaseBuilder(
+
+        val database = buildSampleDatabase(
             applicationContext,
-            SampleDatabase::class.java,
             "roomkit-sample.db",
-        ).build()
+        )
 
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {

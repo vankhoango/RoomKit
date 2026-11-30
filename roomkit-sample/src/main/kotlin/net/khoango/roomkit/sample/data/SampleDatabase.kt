@@ -1,14 +1,15 @@
+
 package net.khoango.roomkit.sample.data
 
-import androidx.room.Database
 import androidx.room.RoomDatabase
+import net.khoango.roomkit.RoomKitDatabase
 
-@Database(
+@RoomKitDatabase(
     entities = [JournalEntryEntity::class],
     version = 1,
     exportSchema = true,
 )
 abstract class SampleDatabase : RoomDatabase() {
-    // Internal integration detail for this prototype; see README for the planned public API.
-    abstract fun journalEntries(): JournalEntryDao_RoomKit
+
+    abstract fun journalEntries(): JournalEntryDao
 }
