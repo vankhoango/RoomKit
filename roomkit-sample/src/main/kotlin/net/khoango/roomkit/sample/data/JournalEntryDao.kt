@@ -4,6 +4,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.Count
+import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectAll
 import net.khoango.roomkit.SelectById
@@ -70,4 +71,21 @@ interface JournalEntryDao {
         operator = WhereOperator.GREATER_THAN_OR_EQUAL,
         and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)])
     suspend fun countRange(min: Long, max: Long): Long
+
+    @Exists(entity = JournalEntryEntity::class)
+    suspend fun hasEntries(): Boolean
+
+    @Exists(entity = JournalEntryEntity::class, property = "id")
+    suspend fun existsById(id: Long): Boolean
+
+    @Exists(entity = JournalEntryEntity::class, property = "caption")
+    fun observeExistsByCaption(caption: String): Flow<Boolean>
+
+    @Exists(
+        entity = JournalEntryEntity::class,
+        property = "id",
+        operator = WhereOperator.GREATER_THAN_OR_EQUAL,
+        and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)],
+    )
+    suspend fun existsInRange(min: Long, max: Long): Boolean
 }
