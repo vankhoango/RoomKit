@@ -436,14 +436,6 @@ internal class RoomKitProcessor(
             it.annotationType.resolve().declaration.qualifiedName?.asString() == qualifiedName
         }
 
-    private data class SelectAllModel(
-        val name: String,
-        val returnType: String,
-        val query: String,
-        val isSuspend: Boolean,
-    )
-
-
     private fun analyzeDatabase(
         database: KSClassDeclaration,
     ): DatabaseModel? {
@@ -569,6 +561,68 @@ internal class RoomKitProcessor(
             daoAccessors = daoAccessors,
         )
     }
+
+    private data class SelectAllModel(
+        val name: String,
+        val returnType: String,
+        val query: String,
+        val isSuspend: Boolean,
+    )
+
+    private data class SelectAllOptions(
+        val orderBy: String,
+        val descending: Boolean,
+        val limit: Int,
+    )
+
+    private fun extractSelectAllOptions(
+        function: KSFunctionDeclaration,
+    ): SelectAllOptions? {
+        val annotation = function.annotations.firstOrNull {
+            it.annotationType.resolve()
+                .declaration.qualifiedName?.asString() ==
+                    SELECT_ALL_ANNOTATION
+        } ?: return null
+
+        val arguments = annotation.arguments.associate {
+            it.name?.asString() to it.value
+        }
+
+        val orderBy = arguments["orderBy"] as? String ?: ""
+        val descending = arguments["descending"] as? Boolean ?: false
+        val limit = arguments["limit"] as? Int ?: -1
+
+        if (limit < -1) {
+            logger.error(
+                "@SelectAll limit must be -1 or a non-negative integer.",
+                function,
+            )
+            return null
+        }
+
+        if (orderBy.isNotEmpty() && orderBy.isBlank()) {
+            logger.error(
+                "@SelectAll orderBy must not contain only whitespace.",
+                function,
+            )
+            return null
+        }
+
+        if (descending && orderBy.isEmpty()) {
+            logger.error(
+                "@SelectAll descending requires an orderBy column.",
+                function,
+            )
+            return null
+        }
+
+        return SelectAllOptions(
+            orderBy = orderBy,
+            descending = descending,
+            limit = limit,
+        )
+    }
+
 
 }
 
