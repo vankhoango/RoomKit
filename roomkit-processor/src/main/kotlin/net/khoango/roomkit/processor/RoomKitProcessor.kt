@@ -62,6 +62,7 @@ internal class RoomKitProcessor(
     private val logger: KSPLogger,
 ) : SymbolProcessor {
 
+    override val apiFeatures: ApiFeatures = buildApiFeatures {}
     private val processedDaos = mutableSetOf<String>()
 
     private val processedDatabases = mutableSetOf<String>()
@@ -80,7 +81,7 @@ internal class RoomKitProcessor(
             }
             val daoName = dao.qualifiedName?.asString()
             if (daoName != null && daoName in processedDaos) return@forEach
-            if (!dao.validate()) {
+            if (!dao.validate(apiFeatures = apiFeatures)) {
                 deferred += dao
                 return@forEach
             }
@@ -107,7 +108,7 @@ internal class RoomKitProcessor(
                     return@forEach
                 }
 
-                if (!database.validate()) {
+                if (!database.validate(apiFeatures = apiFeatures)) {
                     deferred += database
                     return@forEach
                 }
