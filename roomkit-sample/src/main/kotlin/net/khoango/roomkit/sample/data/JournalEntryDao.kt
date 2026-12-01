@@ -190,4 +190,24 @@ interface JournalEntryDao {
 
     @DeleteWhere(entity = JournalEntryEntity::class, property = "note", operator = WhereOperator.IS_NOT_NULL)
     suspend fun deleteWithNote(): Int
+
+    @SelectWhere("caption", or = [WhereCondition("note", WhereOperator.IS_NULL)])
+    suspend fun findCaptionOrNoNote(caption: String): List<JournalEntryEntity>
+
+    @SelectWhere("caption", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
+        or = [WhereCondition("note", WhereOperator.IS_NULL), WhereCondition("id", WhereOperator.IN)])
+    fun observeAlternatives(caption: String, minId: Long, ids: List<Long>): Flow<List<JournalEntryEntity>>
+
+    @SelectOne(property = "caption", or = [WhereCondition("note", WhereOperator.IS_NULL)], orderBy = "id", descending = true)
+    suspend fun latestAlternative(caption: String): JournalEntryEntity?
+
+    @Count(entity = JournalEntryEntity::class, property = "caption", or = [WhereCondition("note", WhereOperator.IS_NULL)])
+    suspend fun countAlternatives(caption: String): Long
+
+    @Exists(entity = JournalEntryEntity::class, property = "caption", or = [WhereCondition("note", WhereOperator.IS_NULL)])
+    suspend fun hasAlternative(caption: String): Boolean
+
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "caption", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
+        or = [WhereCondition("note", WhereOperator.IS_NULL)])
+    suspend fun deleteAlternatives(caption: String, minId: Long): Int
 }

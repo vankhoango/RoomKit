@@ -1,6 +1,7 @@
 package net.khoango.roomkit
 
 /** Filters persisted properties. Conditions bind to parameters in declaration order. */
+// OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
 @MustBeDocumented
@@ -11,4 +12,5 @@ public annotation class SelectWhere(
     val orderBy: String = "",
     val descending: Boolean = false,
     val limit: Int = -1,
+    val or: Array<WhereCondition> = [],
 )

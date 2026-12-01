@@ -54,16 +54,22 @@ internal class WhereResolver(
         }
         val property = args["property"] as? String ?: return fail(DiagnosticCode.WHERE_RESOLVER_01, "requires a property.")
         val extras = (args["and"] as? List<*>).orEmpty()
+        val alternatives = (args["or"] as? List<*>).orEmpty()
         if (property.isEmpty() && allowEmpty) {
-            if (extras.isNotEmpty() || !MethodValidator.hasParameterCount(method, 0) ||
+            if (extras.isNotEmpty() || alternatives.isNotEmpty() || !MethodValidator.hasParameterCount(method, 0) ||
                 (args["operator"] != null && operator(args["operator"]) != "=")) {
                 return fail(DiagnosticCode.WHERE_RESOLVER_02, "unfiltered queries require no conditions or parameters.")
             }
             return WhereModel("", emptyList())
         }
         val conditions = mutableListOf(args)
-        for (extra in (args["and"] as? List<*>).orEmpty()) {
+        for (extra in extras) {
             val annotation = extra as? KSAnnotation ?: return fail(DiagnosticCode.WHERE_RESOLVER_03, "invalid AND condition.")
+            conditions.add(annotation.argumentsByName())
+        }
+        val andCount = conditions.size
+        for (extra in alternatives) {
+            val annotation = extra as? KSAnnotation ?: return fail(DiagnosticCode.WHERE_RESOLVER_03, "invalid OR condition.")
             conditions.add(annotation.argumentsByName())
         }
         val operators = conditions.map { condition ->
@@ -110,6 +116,11 @@ internal class WhereResolver(
             clauses.add("`${column.columnName}` $op $binding")
             parameters.add(DaoParameterModel(name, type.toKotlinTypeName()))
         }
-        return WhereModel(" WHERE " + clauses.joinToString(" AND "), parameters)
+        val conjunction = clauses.take(andCount).joinToString(" AND ")
+        val expression = if (alternatives.isEmpty()) conjunction else {
+            val first = if (andCount > 1) "($conjunction)" else conjunction
+            (listOf(first) + clauses.drop(andCount)).joinToString(" OR ", "(", ")")
+        }
+        return WhereModel(" WHERE " + expression, parameters)
     }
 }
