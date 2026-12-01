@@ -50,6 +50,7 @@ internal enum class DiagnosticCode(val id: String) {
     WHERE_RESOLVER_11("RK1411"),
     WHERE_RESOLVER_12("RK1412"),
     WHERE_RESOLVER_13("RK1413"),
+    WHERE_RESOLVER_14("RK1414"),
     COUNT_HANDLER_01("RK1501"),
     COUNT_HANDLER_02("RK1502"),
     COUNT_HANDLER_03("RK1503"),

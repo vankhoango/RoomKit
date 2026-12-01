@@ -142,4 +142,30 @@ interface JournalEntryDao {
 
     @DeleteByIds(entity = JournalEntryEntity::class)
     suspend fun deleteByCollection(ids: Collection<Long>): Int
+
+    @SelectWhere("caption", operator = WhereOperator.IN)
+    suspend fun findByCaptions(captions: List<String>): List<JournalEntryEntity>
+
+    @SelectWhere("id", operator = WhereOperator.NOT_IN)
+    fun observeExcept(ids: Set<Long>): Flow<List<JournalEntryEntity>>
+
+    @SelectWhere("caption", operator = WhereOperator.IN,
+        and = [WhereCondition("id", WhereOperator.GREATER_THAN)])
+    suspend fun findMatching(captions: List<String>, minId: Long): List<JournalEntryEntity>
+
+    @SelectOne(property = "id", operator = WhereOperator.IN, orderBy = "id", descending = true)
+    suspend fun latestAmong(ids: Collection<Long>): JournalEntryEntity?
+
+    @Count(entity = JournalEntryEntity::class, property = "id", operator = WhereOperator.NOT_IN)
+    suspend fun countExcept(ids: List<Long>): Long
+
+    @Exists(entity = JournalEntryEntity::class, property = "id", operator = WhereOperator.IN)
+    suspend fun existsAmong(ids: List<Long>): Boolean
+
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "caption", operator = WhereOperator.IN)
+    suspend fun deleteByCaptions(captions: List<String>): Int
+
+    /** An empty exclusion list deletes every row. */
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "id", operator = WhereOperator.NOT_IN)
+    suspend fun deleteExcept(ids: List<Long>): Int
 }
