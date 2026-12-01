@@ -13,7 +13,7 @@ class CompilationDeleteWhereTest {
 
     private fun fixture(methods: String, extra: String = "", dao: String = "interface"): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import net.khoango.roomkit.*
 
         @Entity(tableName = "entries")
@@ -54,7 +54,7 @@ class CompilationDeleteWhereTest {
             "DELETE FROM `entries` WHERE `caption` = :text",
             "DELETE FROM `entries` WHERE `id` >= :min AND `id` <= :max",
             "DELETE FROM `entries` WHERE `caption` LIKE :pattern",
-        ).forEach { sql -> assertTrue(generated, generated.contains("@androidx.room.Query(\"$sql\")")) }
+        ).forEach { sql -> assertTrue(generated, generated.contains("@androidx.room3.Query(\"$sql\")")) }
     }
 
     @Test

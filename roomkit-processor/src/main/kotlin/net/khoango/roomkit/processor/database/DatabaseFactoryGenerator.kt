@@ -23,8 +23,8 @@ internal class DatabaseFactoryGenerator(
             }
 
             appendLine("import android.content.Context")
-            appendLine("import androidx.room.Room")
-            appendLine("import androidx.room.RoomDatabase")
+            appendLine("import androidx.room3.Room")
+            appendLine("import androidx.room3.RoomDatabase")
             appendLine("import androidx.sqlite.driver.bundled.BundledSQLiteDriver")
             appendLine()
 

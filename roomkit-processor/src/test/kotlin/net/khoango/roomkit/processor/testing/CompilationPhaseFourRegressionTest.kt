@@ -13,7 +13,7 @@ class CompilationPhaseFourRegressionTest {
         val support = CompilationTestSupport(temporaryFolder.newFolder())
         val result = support.compile("""
             package fixture
-            import androidx.room.*
+            import androidx.room3.*
             import net.khoango.roomkit.*
             @Entity(tableName = "entries")
             data class Entry(@PrimaryKey @ColumnInfo(name = "entry_id") val id: Long, val caption: String, val note: String?)
@@ -42,7 +42,7 @@ class CompilationPhaseFourRegressionTest {
         """
         fun entity(keys: String) = """
             package fixture
-            import androidx.room.*
+            import androidx.room3.*
             @Entity(primaryKeys = [$keys])
             data class Entry(val first: Long, val second: Long)
         """

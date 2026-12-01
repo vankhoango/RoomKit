@@ -13,7 +13,7 @@ class CompilationMultiSortTest {
 
     private fun fixture(methods: String, extra: String = "", dao: String = "interface"): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import kotlinx.coroutines.flow.Flow
         import net.khoango.roomkit.*
 
@@ -47,7 +47,7 @@ class CompilationMultiSortTest {
         assertEquals(TaskOutcome.SUCCESS, result.task(":compileKotlin")?.outcome)
         val generated = support.generatedDao("EntryDao")
         val sort = " ORDER BY `caption` ASC, `entry_id` DESC"
-        listOf("SELECT * FROM `entries`$sort", "SELECT * FROM `entries` WHERE `entry_note` IS NOT NULL$sort LIMIT 2", "SELECT * FROM `entries`$sort LIMIT 1").forEach { sql -> assertTrue(generated, generated.contains("@androidx.room.Query(\"$sql\")")) }
+        listOf("SELECT * FROM `entries`$sort", "SELECT * FROM `entries` WHERE `entry_note` IS NOT NULL$sort LIMIT 2", "SELECT * FROM `entries`$sort LIMIT 1").forEach { sql -> assertTrue(generated, generated.contains("@androidx.room3.Query(\"$sql\")")) }
     }
     @Test fun conflict() = rejects("""@SelectAll(orderBy = "id", sort = [SortCondition("caption")]) suspend fun bad(): List<Entry>""", "RK2701")
     @Test fun unknown() = rejects("""@SelectOne(sort = [SortCondition("missing")]) suspend fun bad(): Entry?""", "RK2702")

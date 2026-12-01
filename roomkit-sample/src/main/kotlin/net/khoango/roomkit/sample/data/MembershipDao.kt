@@ -1,6 +1,6 @@
 package net.khoango.roomkit.sample.data
 
-import androidx.room.Insert
+import androidx.room3.Insert
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.*
 

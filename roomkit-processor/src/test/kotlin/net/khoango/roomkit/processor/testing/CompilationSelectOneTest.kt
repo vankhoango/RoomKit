@@ -13,7 +13,7 @@ class CompilationSelectOneTest {
 
     private fun fixture(methods: String, extra: String = "", dao: String = "interface"): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import kotlinx.coroutines.flow.Flow
         import net.khoango.roomkit.*
 
@@ -55,7 +55,7 @@ class CompilationSelectOneTest {
             "SELECT * FROM `entries` ORDER BY `id` DESC LIMIT 1",
             "SELECT * FROM `entries` WHERE `caption` = :text ORDER BY `id` ASC LIMIT 1",
             "SELECT * FROM `entries` WHERE `id` >= :min AND `id` <= :max LIMIT 1",
-        ).forEach { sql -> assertTrue(generated, generated.contains("@androidx.room.Query(\"$sql\")")) }
+        ).forEach { sql -> assertTrue(generated, generated.contains("@androidx.room3.Query(\"$sql\")")) }
     }
 
     @Test

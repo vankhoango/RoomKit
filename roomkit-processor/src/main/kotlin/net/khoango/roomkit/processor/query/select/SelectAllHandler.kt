@@ -47,7 +47,7 @@ internal class SelectAllHandler(
 
         val entityDeclaration = entityType.declaration as? KSClassDeclaration
         if (entityDeclaration == null || !entityResolver.isEntity(entityDeclaration)) {
-            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_05, "The @SelectAll element type must be annotated with androidx.room.Entity.", method)
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_05, "The @SelectAll element type must be annotated with androidx.room3.Entity.", method)
             return null
         }
 

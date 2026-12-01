@@ -28,7 +28,7 @@ class CompilationIncrementalTest {
 
     private fun entity(table: String, column: String, type: String = "Long") = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         @Entity(tableName = "$table")
         data class Entry(@PrimaryKey @ColumnInfo(name = "$column") val id: $type)
     """.trimIndent()

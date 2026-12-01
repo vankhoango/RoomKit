@@ -3,7 +3,7 @@ package net.khoango.roomkit.sample.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.room.RoomDatabase
+import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

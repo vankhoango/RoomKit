@@ -22,7 +22,7 @@ internal class DatabaseGenerator(
                 appendLine()
             }
 
-            appendLine("@androidx.room.Database(")
+            appendLine("@androidx.room3.Database(")
             appendLine("    entities = [")
 
             model.entities.forEach { entity ->

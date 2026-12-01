@@ -43,7 +43,7 @@ internal class CompilationTestSupport(private val projectDir: File) {
             val processorFiles = files(file("processor-classpath.txt").readLines())
             dependencies {
                 implementation(processorFiles)
-                implementation("androidx.room:room-common:${property("roomVersion")}")
+                implementation("androidx.room3:room3-common:${property("roomVersion")}")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:${property("coroutinesVersion")}")
                 ksp(processorFiles)
             }

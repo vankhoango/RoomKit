@@ -37,10 +37,10 @@ internal class DaoGenerator(
         OutputStreamWriter(file, Charsets.UTF_8).use { writer ->
             writer.appendLine("package $packageName")
             writer.appendLine()
-            writer.appendLine("@androidx.room.Dao")
+            writer.appendLine("@androidx.room3.Dao")
             writer.appendLine("public interface $generatedName : $originalQualifiedName {")
             methodModels.forEach { method ->
-                writer.appendLine("    @androidx.room.Query(${method.query.toKotlinStringLiteral()})")
+                writer.appendLine("    @androidx.room3.Query(${method.query.toKotlinStringLiteral()})")
                 val suspendKeyword = if (method.isSuspend) "suspend " else ""
                 val parameters = method.parameters.joinToString(", ") { "${it.name}: ${it.type}" }
                 writer.appendLine(

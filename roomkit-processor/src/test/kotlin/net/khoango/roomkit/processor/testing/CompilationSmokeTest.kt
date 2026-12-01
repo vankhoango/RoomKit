@@ -14,9 +14,9 @@ class CompilationSmokeTest {
     private fun fixture(method: String): String = """
         package fixture
 
-        import androidx.room.ColumnInfo
-        import androidx.room.Entity
-        import androidx.room.PrimaryKey
+        import androidx.room3.ColumnInfo
+        import androidx.room3.Entity
+        import androidx.room3.PrimaryKey
         import net.khoango.roomkit.RoomKitDao
         import net.khoango.roomkit.DeleteAll
         import net.khoango.roomkit.DeleteById
@@ -41,7 +41,7 @@ class CompilationSmokeTest {
         """.trimIndent()))
         assertEquals(TaskOutcome.SUCCESS, result.task(":compileKotlin")?.outcome)
         val generated = support.generatedDao("EntryDao")
-        assertTrue(generated, generated.contains("@androidx.room.Query(\"DELETE FROM `journal_entries`\")"))
+        assertTrue(generated, generated.contains("@androidx.room3.Query(\"DELETE FROM `journal_entries`\")"))
         assertTrue(generated, generated.contains("override suspend fun clear(): kotlin.Int"))
     }
 

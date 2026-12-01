@@ -22,7 +22,7 @@ class CompilationMappingTest {
         }
     """): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import net.khoango.roomkit.*
         $entity
         @RoomKitDao
@@ -68,7 +68,7 @@ class CompilationMappingTest {
             "DELETE FROM `order history`",
             "DELETE FROM `order history` WHERE `entry_id` = :key",
         ).forEach { sql ->
-            assertTrue(generated, generated.contains("@androidx.room.Query(\"$sql\")"))
+            assertTrue(generated, generated.contains("@androidx.room3.Query(\"$sql\")"))
         }
     }
 

@@ -13,7 +13,7 @@ class CompilationPaginationTest {
 
     private fun fixture(methods: String, extra: String = "", dao: String = "interface"): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import kotlinx.coroutines.flow.Flow
         import net.khoango.roomkit.*
 
@@ -46,7 +46,7 @@ class CompilationPaginationTest {
         """))
         assertEquals(TaskOutcome.SUCCESS, result.task(":compileKotlin")?.outcome)
         val generated = support.generatedDao("EntryDao")
-        listOf("SELECT * FROM `entries` ORDER BY `entry_id` ASC LIMIT 2 OFFSET 4", "SELECT * FROM `entries` ORDER BY `entry_id` ASC LIMIT :size OFFSET :skip", "SELECT * FROM `entries` WHERE (`entry_note` IS NULL OR `caption` = :caption) ORDER BY `entry_id` ASC LIMIT :size OFFSET :skip").forEach { sql -> assertTrue(generated, generated.contains("@androidx.room.Query(\"$sql\")")) }
+        listOf("SELECT * FROM `entries` ORDER BY `entry_id` ASC LIMIT 2 OFFSET 4", "SELECT * FROM `entries` ORDER BY `entry_id` ASC LIMIT :size OFFSET :skip", "SELECT * FROM `entries` WHERE (`entry_note` IS NULL OR `caption` = :caption) ORDER BY `entry_id` ASC LIMIT :size OFFSET :skip").forEach { sql -> assertTrue(generated, generated.contains("@androidx.room3.Query(\"$sql\")")) }
     }
     @Test fun negativeOffset() = rejects("""@SelectAll(orderBy = "id", limit = 2, offset = -1) suspend fun bad(): List<Entry>""", "RK2801")
     @Test fun conflict() = rejects("""@SelectAll(orderBy = "id", limit = 2, paginated = true) suspend fun bad(size: Int, skip: Int): List<Entry>""", "RK2802")

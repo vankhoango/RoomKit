@@ -13,7 +13,7 @@ class CompilationCoverageTest {
 
     private fun fixture(methods: String, extra: String = "", dao: String = "interface"): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import net.khoango.roomkit.*
 
         @Entity(tableName = "entries")
@@ -66,7 +66,7 @@ class CompilationCoverageTest {
             "DELETE FROM `entries`",
             "DELETE FROM `entries` WHERE `id` = :id",
         ).forEach { sql ->
-            assertTrue(generated, generated.contains("@androidx.room.Query(\"$sql\")"))
+            assertTrue(generated, generated.contains("@androidx.room3.Query(\"$sql\")"))
         }
     }
 

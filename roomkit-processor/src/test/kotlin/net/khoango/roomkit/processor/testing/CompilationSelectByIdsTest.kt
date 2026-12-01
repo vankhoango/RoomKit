@@ -13,7 +13,7 @@ class CompilationSelectByIdsTest {
 
     private fun fixture(methods: String, extra: String = "", dao: String = "interface"): String = """
         package fixture
-        import androidx.room.*
+        import androidx.room3.*
         import kotlinx.coroutines.flow.Flow
         import net.khoango.roomkit.*
 
