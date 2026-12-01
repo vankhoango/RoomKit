@@ -66,6 +66,6 @@ class CompilationSmokeTest {
             suspend fun clear(id: Long): Int
         """.trimIndent()), expectFailure = true)
         assertEquals(TaskOutcome.FAILED, result.task(":kspKotlin")?.outcome)
-        assertTrue(result.output, result.output.contains("@DeleteAll requires a parameterless suspend method."))
+        assertTrue(result.output, result.output.contains("[RoomKit RK1001] @DeleteAll requires a parameterless suspend method."))
     }
 }

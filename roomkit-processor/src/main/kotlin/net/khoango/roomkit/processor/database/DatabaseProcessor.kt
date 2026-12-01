@@ -3,6 +3,8 @@ package net.khoango.roomkit.processor.database
 import com.google.devtools.ksp.ApiFeatures
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.KSPLogger
+import net.khoango.roomkit.processor.common.DiagnosticCode
+import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
@@ -28,8 +30,7 @@ internal class DatabaseProcessor(
                 val database = symbol as? KSClassDeclaration
 
                 if (database == null) {
-                    logger.error(
-                        "@RoomKitDatabase requires a class.",
+                    logger.roomKitError(DiagnosticCode.DATABASE_PROCESSOR_01, "@RoomKitDatabase requires a class.",
                         symbol,
                     )
                     return@forEach

@@ -6,6 +6,8 @@ import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.validate
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.KSPLogger
+import net.khoango.roomkit.processor.common.DiagnosticCode
+import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
@@ -43,11 +45,11 @@ internal class DaoProcessor(
         resolver.getSymbolsWithAnnotation(AnnotationNames.ROOMKIT_DAO).forEach { symbol ->
             val dao = symbol as? KSClassDeclaration
             if (dao == null) {
-                logger.error("@RoomKitDao can only be applied to an interface.", symbol)
+                logger.roomKitError(DiagnosticCode.DAO_PROCESSOR_01, "@RoomKitDao can only be applied to an interface.", symbol)
                 return@forEach
             }
             if (dao.classKind != ClassKind.INTERFACE) {
-                logger.error("@RoomKitDao can only be applied to an interface.", dao)
+                logger.roomKitError(DiagnosticCode.DAO_PROCESSOR_02, "@RoomKitDao can only be applied to an interface.", dao)
                 return@forEach
             }
             val daoName = dao.qualifiedName?.asString()
@@ -66,7 +68,7 @@ internal class DaoProcessor(
     private fun generateDao(dao: KSClassDeclaration) {
         val sourceFile = dao.containingFile
         if (sourceFile == null) {
-            logger.error("Unable to locate the source file for this DAO.", dao)
+            logger.roomKitError(DiagnosticCode.DAO_PROCESSOR_03, "Unable to locate the source file for this DAO.", dao)
             return
         }
 
@@ -75,14 +77,14 @@ internal class DaoProcessor(
             val matching = handlers.filter { method.hasAnnotation(it.annotationName) }
             if (matching.isEmpty()) continue
             if (matching.size > 1) {
-                logger.error("A DAO method must not use multiple RoomKit query annotations.", method)
+                logger.roomKitError(DiagnosticCode.DAO_PROCESSOR_04, "A DAO method must not use multiple RoomKit query annotations.", method)
                 return
             }
             val model = matching.single().analyze(method) ?: return
             methodModels += model
         }
         if (methodModels.isEmpty()) {
-            logger.error("@RoomKitDao must declare at least one supported RoomKit query method.", dao)
+            logger.roomKitError(DiagnosticCode.DAO_PROCESSOR_05, "@RoomKitDao must declare at least one supported RoomKit query method.", dao)
             return
         }
         generator.generate(dao, sourceFile, methodModels)

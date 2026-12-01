@@ -2,6 +2,8 @@ package net.khoango.roomkit.processor.database
 
 import com.google.devtools.ksp.getDeclaredFunctions
 import com.google.devtools.ksp.processing.KSPLogger
+import net.khoango.roomkit.processor.common.DiagnosticCode
+import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -19,13 +21,14 @@ internal class DatabaseAnalyzer(
     private val logger: KSPLogger,
 ) {
 
-    fun analyze(database: KSClassDeclaration): DatabaseModel? {
+    fun analyze(
+        database: KSClassDeclaration,
+    ): DatabaseModel? {
         if (
             database.classKind != ClassKind.CLASS ||
             Modifier.ABSTRACT !in database.modifiers
         ) {
-            logger.error(
-                "@RoomKitDatabase requires an abstract class.",
+            logger.roomKitError(DiagnosticCode.DATABASE_ANALYZER_01, "@RoomKitDatabase requires an abstract class.",
                 database,
             )
             return null
@@ -54,16 +57,14 @@ internal class DatabaseAnalyzer(
             ?: true
 
         if (entities.isEmpty()) {
-            logger.error(
-                "@RoomKitDatabase requires at least one entity.",
+            logger.roomKitError(DiagnosticCode.DATABASE_ANALYZER_02, "@RoomKitDatabase requires at least one entity.",
                 database,
             )
             return null
         }
 
         if (version < 1) {
-            logger.error(
-                "Database version must be greater than zero.",
+            logger.roomKitError(DiagnosticCode.DATABASE_ANALYZER_03, "Database version must be greater than zero.",
                 database,
             )
             return null
@@ -97,7 +98,7 @@ internal class DatabaseAnalyzer(
                 ?: continue
 
             val dao = returnType.declaration
-                    as? KSClassDeclaration ?: continue
+                as? KSClassDeclaration ?: continue
 
             if (!dao.hasAnnotation(AnnotationNames.ROOMKIT_DAO)) {
                 continue
@@ -109,10 +110,9 @@ internal class DatabaseAnalyzer(
                 Modifier.SUSPEND in function.modifiers ||
                 returnType.nullability == Nullability.NULLABLE
             ) {
-                logger.error(
-                    "RoomKit DAO accessors must be non-suspend, " +
-                            "non-generic, parameterless functions " +
-                            "with non-null return types.",
+                logger.roomKitError(DiagnosticCode.DATABASE_ANALYZER_04, "RoomKit DAO accessors must be non-suspend, " +
+                        "non-generic, parameterless functions " +
+                        "with non-null return types.",
                     function,
                 )
                 return null
@@ -123,7 +123,7 @@ internal class DatabaseAnalyzer(
 
             val generatedDaoName =
                 "${dao.packageName.asString()}." +
-                        "${dao.simpleName.asString()}_RoomKit"
+                    "${dao.simpleName.asString()}_RoomKit"
 
             daoAccessors += DaoAccessorModel(
                 name = function.simpleName.asString(),
@@ -133,8 +133,7 @@ internal class DatabaseAnalyzer(
         }
 
         if (daoAccessors.isEmpty()) {
-            logger.error(
-                "No RoomKit DAO accessors found.",
+            logger.roomKitError(DiagnosticCode.DATABASE_ANALYZER_05, "No RoomKit DAO accessors found.",
                 database,
             )
             return null

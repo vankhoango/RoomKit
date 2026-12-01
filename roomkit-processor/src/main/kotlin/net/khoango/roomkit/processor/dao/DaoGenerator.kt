@@ -3,6 +3,8 @@ package net.khoango.roomkit.processor.dao
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.google.devtools.ksp.processing.KSPLogger
+import net.khoango.roomkit.processor.common.DiagnosticCode
+import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFile
 import net.khoango.roomkit.processor.common.toKotlinStringLiteral
@@ -22,7 +24,7 @@ internal class DaoGenerator(
         val generatedName = "${originalName}_RoomKit"
         val originalQualifiedName = dao.qualifiedName?.asString()
         if (originalQualifiedName == null) {
-            logger.error("Local or anonymous DAO declarations are not supported.", dao)
+            logger.roomKitError(DiagnosticCode.DAO_GENERATOR_01, "Local or anonymous DAO declarations are not supported.", dao)
             return
         }
 

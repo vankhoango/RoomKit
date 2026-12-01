@@ -1,6 +1,8 @@
 package net.khoango.roomkit.processor.query.select
 
 import com.google.devtools.ksp.processing.KSPLogger
+import net.khoango.roomkit.processor.common.DiagnosticCode
+import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.Modifier
@@ -21,23 +23,22 @@ internal class SelectAllHandler(
 
     override fun analyze(method: KSFunctionDeclaration): DaoMethodModel? {
         if (method.parameters.isNotEmpty()) {
-            logger.error("@SelectAll methods must not declare parameters in Phase 1.", method)
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_01, "@SelectAll methods must not declare parameters.", method)
             return null
         }
         if (method.typeParameters.isNotEmpty()) {
-            logger.error("Generic @SelectAll methods are not supported.", method)
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_02, "Generic @SelectAll methods are not supported.", method)
             return null
         }
         val returnTypeRef = method.returnType
         if (returnTypeRef == null) {
-            logger.error("@SelectAll method must declare a return type.", method)
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_03, "@SelectAll method must declare a return type.", method)
             return null
         }
 
         val entityType = entityResolver.extractEntityType(returnTypeRef)
         if (entityType == null) {
-            logger.error(
-                "Unsupported @SelectAll return type. Use List<Entity> or Flow<List<Entity>>.",
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_04, "Unsupported @SelectAll return type. Use List<Entity> or Flow<List<Entity>>.",
                 method,
             )
             return null
@@ -45,7 +46,7 @@ internal class SelectAllHandler(
 
         val entityDeclaration = entityType.declaration as? KSClassDeclaration
         if (entityDeclaration == null || !entityResolver.isEntity(entityDeclaration)) {
-            logger.error("The @SelectAll element type must be annotated with androidx.room.Entity.", method)
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_05, "The @SelectAll element type must be annotated with androidx.room.Entity.", method)
             return null
         }
 
@@ -56,8 +57,7 @@ internal class SelectAllHandler(
         val orderByColumn = if (options.orderBy.isNotEmpty()) {
             entityResolver.resolveColumn(entityDeclaration, options.orderBy)
                 ?: run {
-                    logger.error(
-                        "@SelectAll orderBy '${options.orderBy}' must reference a supported persisted property of ${entityDeclaration.simpleName.asString()}.",
+                    logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_06, "@SelectAll orderBy '${options.orderBy}' must reference a supported persisted property of ${entityDeclaration.simpleName.asString()}.",
                         method,
                     )
                     return null
@@ -101,24 +101,21 @@ internal class SelectAllHandler(
         val limit = arguments["limit"] as? Int ?: -1
 
         if (limit < -1) {
-            logger.error(
-                "@SelectAll limit must be -1 or a non-negative integer.",
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_07, "@SelectAll limit must be -1 or a non-negative integer.",
                 function,
             )
             return null
         }
 
         if (orderBy.isNotEmpty() && orderBy.isBlank()) {
-            logger.error(
-                "@SelectAll orderBy must not contain only whitespace.",
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_08, "@SelectAll orderBy must not contain only whitespace.",
                 function,
             )
             return null
         }
 
         if (descending && orderBy.isEmpty()) {
-            logger.error(
-                "@SelectAll descending requires an orderBy property.",
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_09, "@SelectAll descending requires an orderBy property.",
                 function,
             )
             return null
