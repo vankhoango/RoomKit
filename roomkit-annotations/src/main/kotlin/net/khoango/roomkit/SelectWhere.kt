@@ -13,4 +13,5 @@ public annotation class SelectWhere(
     val descending: Boolean = false,
     val limit: Int = -1,
     val or: Array<WhereCondition> = [],
+    val sort: Array<SortCondition> = [],
 )

@@ -11,6 +11,7 @@ import net.khoango.roomkit.DeleteByIds
 import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectOne
+import net.khoango.roomkit.SortCondition
 import net.khoango.roomkit.SelectAll
 import net.khoango.roomkit.SelectById
 import net.khoango.roomkit.SelectByIds
@@ -210,4 +211,12 @@ interface JournalEntryDao {
     @DeleteWhere(entity = JournalEntryEntity::class, property = "caption", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
         or = [WhereCondition("note", WhereOperator.IS_NULL)])
     suspend fun deleteAlternatives(caption: String, minId: Long): Int
+    @SelectAll(sort = [SortCondition("caption"), SortCondition("id", true)])
+    fun observeMultiSorted(): Flow<List<JournalEntryEntity>>
+
+    @SelectWhere("note", operator = WhereOperator.IS_NOT_NULL, sort = [SortCondition("caption"), SortCondition("id", true)])
+    suspend fun findMultiSorted(): List<JournalEntryEntity>
+
+    @SelectOne(sort = [SortCondition("caption"), SortCondition("id", true)])
+    suspend fun firstMultiSorted(): JournalEntryEntity?
 }

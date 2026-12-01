@@ -51,28 +51,17 @@ internal class SelectAllHandler(
         }
 
         val tableName = entityResolver.resolveTableName(entityDeclaration)
-        val escapedTableName = tableName.replace("`", "``")
-        val options = extractSelectAllOptions(method) ?: return null
-
-        val orderByColumn = if (options.orderBy.isNotEmpty()) {
-            entityResolver.resolveColumn(entityDeclaration, options.orderBy)
-                ?: run {
-                    logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_06, "@SelectAll orderBy '${options.orderBy}' must reference a supported persisted property of ${entityDeclaration.simpleName.asString()}.",
-                        method,
-                    )
-                    return null
-                }
-        } else {
-            null
+        if ('`' in tableName) {
+            logger.roomKitError(DiagnosticCode.SORT_RESOLVER_04, "@SelectAll unsupported SQL identifier.", method)
+            return null
         }
+        val args = method.findAnnotation(annotationName)?.argumentsByName() ?: return null
+        val options = extractSelectAllOptions(method) ?: return null
+        val sorting = net.khoango.roomkit.processor.query.SortResolver(logger, entityResolver).resolve(method, entityDeclaration, args, "@SelectAll", DiagnosticCode.SELECT_ALL_HANDLER_06, DiagnosticCode.SELECT_ALL_HANDLER_09, DiagnosticCode.SORT_RESOLVER_04) ?: return null
 
         val query = buildString {
-            append("SELECT * FROM `$escapedTableName`")
-            if (orderByColumn != null) {
-                val escapedColumnName = orderByColumn.columnName.replace("`", "``")
-                append(" ORDER BY `$escapedColumnName`")
-                append(if (options.descending) " DESC" else " ASC")
-            }
+            append("SELECT * FROM `$tableName`")
+            append(sorting)
             if (options.limit >= 0) {
                 append(" LIMIT ${options.limit}")
             }

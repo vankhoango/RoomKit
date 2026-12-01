@@ -44,20 +44,13 @@ internal class SelectOneHandler(
             ?: return fail(DiagnosticCode.SELECT_ONE_HANDLER_06, "cannot read annotation.")
         val where = WhereResolver(logger, entityResolver).resolve(method, entity, args, "@SelectOne", allowEmpty = true)
             ?: return null
-        val order = args["orderBy"] as? String ?: ""
-        val descending = args["descending"] as? Boolean ?: false
-        if (descending && order.isEmpty()) return fail(DiagnosticCode.SELECT_ONE_HANDLER_07, "descending requires a sorting property.")
-        val sort = if (order.isNotEmpty()) entityResolver.resolveColumn(entity, order)
-            ?: return fail(DiagnosticCode.SELECT_ONE_HANDLER_08, "unknown or unsupported sorting property '$order'.") else null
+        val sorting = net.khoango.roomkit.processor.query.SortResolver(logger, entityResolver).resolve(method, entity, args, "@SelectOne", DiagnosticCode.SELECT_ONE_HANDLER_08, DiagnosticCode.SELECT_ONE_HANDLER_07, DiagnosticCode.SELECT_ONE_HANDLER_09) ?: return null
         val table = entityResolver.resolveTableName(entity)
-        if ('`' in table || (sort != null && '`' in sort.columnName)) return fail(DiagnosticCode.SELECT_ONE_HANDLER_09, "unsupported SQL identifier.")
+        if ('`' in table) return fail(DiagnosticCode.SELECT_ONE_HANDLER_09, "unsupported SQL identifier.")
         val query = buildString {
             append("SELECT * FROM `$table`")
             append(where.sql)
-            if (sort != null) {
-                append(" ORDER BY `${sort.columnName}`")
-                append(if (descending) " DESC" else " ASC")
-            }
+            append(sorting)
             append(" LIMIT 1")
         }
         return DaoMethodModel(method.simpleName.asString(), returnType.toKotlinTypeName(), query, isSuspend, where.parameters)

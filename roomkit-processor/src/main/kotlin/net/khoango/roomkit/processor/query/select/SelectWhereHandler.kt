@@ -45,21 +45,15 @@ internal class SelectWhereHandler(
             ?: return fail(DiagnosticCode.SELECT_WHERE_HANDLER_08, "cannot read annotation.")
         val where = WhereResolver(logger, entityResolver).resolve(method, entity, args, "@SelectWhere")
             ?: return null
-        val order = args["orderBy"] as? String ?: ""
-        val descending = args["descending"] as? Boolean ?: false
         val limit = args["limit"] as? Int ?: -1
-        if (limit < -1 || (descending && order.isEmpty())) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_09, "invalid sorting or limit options.")
-        val sort = if (order.isNotEmpty()) entityResolver.resolveColumn(entity, order)
-            ?: return fail(DiagnosticCode.SELECT_WHERE_HANDLER_10, "unknown or unsupported sorting property '$order'.") else null
+        if (limit < -1) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_09, "invalid limit.")
+        val sorting = net.khoango.roomkit.processor.query.SortResolver(logger, entityResolver).resolve(method, entity, args, "@SelectWhere", DiagnosticCode.SELECT_WHERE_HANDLER_10, DiagnosticCode.SELECT_WHERE_HANDLER_09, DiagnosticCode.SELECT_WHERE_HANDLER_11) ?: return null
         val table = entityResolver.resolveTableName(entity)
-        if ('`' in table || (sort != null && '`' in sort.columnName)) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_11, "unsupported SQL identifier.")
+        if ('`' in table) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_11, "unsupported SQL identifier.")
         val query = buildString {
             append("SELECT * FROM `$table`")
             append(where.sql)
-            if (sort != null) {
-                append(" ORDER BY `${sort.columnName}`")
-                append(if (descending) " DESC" else " ASC")
-            }
+            append(sorting)
             if (limit >= 0) append(" LIMIT $limit")
         }
         return DaoMethodModel(method.simpleName.asString(), result.toKotlinTypeName(), query, isSuspend, where.parameters)

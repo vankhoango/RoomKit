@@ -12,4 +12,5 @@ public annotation class SelectOne(
     val orderBy: String = "",
     val descending: Boolean = false,
     val or: Array<WhereCondition> = [],
+    val sort: Array<SortCondition> = [],
 )
