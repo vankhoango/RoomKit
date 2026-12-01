@@ -5,7 +5,7 @@
 ## Build and test (Windows PowerShell)
 
 ```powershell
-.\gradlew.bat :roomkit-annotations:build :roomkit-processor:build --no-build-cache --console=plain
+.\gradlew.bat :roomkit-runtime:build :roomkit-compiler:build --no-build-cache --console=plain
 .\gradlew.bat clean :roomkit-sample:assembleDebug :roomkit-sample:assembleDebugAndroidTest --no-build-cache --console=plain
 .\gradlew.bat :roomkit-sample:connectedDebugAndroidTest --no-build-cache --console=plain
 .\gradlew.bat :roomkit-sample:assembleRelease --no-build-cache --console=plain

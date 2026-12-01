@@ -19,4 +19,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "RoomKit"
-include(":roomkit-annotations", ":roomkit-processor", ":roomkit-sample")
+include(":roomkit-runtime", ":roomkit-compiler", ":roomkit-sample")

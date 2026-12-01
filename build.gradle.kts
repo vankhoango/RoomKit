@@ -9,7 +9,7 @@ plugins {
 val roomkitGroup = providers.gradleProperty("roomkit.group").get()
 val roomkitVersion = providers.gradleProperty("roomkit.version").get()
 
-configure(listOf(project(":roomkit-annotations"), project(":roomkit-processor"))) {
+configure(listOf(project(":roomkit-runtime"), project(":roomkit-compiler"))) {
     group = roomkitGroup
     version = roomkitVersion
 }
