@@ -227,4 +227,9 @@ interface JournalEntryDao {
 
     @SelectWhere("caption", orderBy = "id", paginated = true)
     suspend fun captionPage(caption: String, limit: Int, offset: Int): List<JournalEntryEntity>
+    @SelectWhere("caption", operator = WhereOperator.IN,
+        and = [WhereCondition("note", WhereOperator.IS_NULL)],
+        or = [WhereCondition("id", WhereOperator.GREATER_THAN)],
+        sort = [SortCondition("caption"), SortCondition("id", true)], paginated = true)
+    suspend fun regressionPage(captions: List<String>, min: Long, size: Int, skip: Int): List<JournalEntryEntity>
 }
