@@ -1,9 +1,9 @@
-
 [versions]
 agp = "8.13.2"
 kotlin = "2.3.21"
 ksp = "2.3.14"
 room = "2.8.5"
+sqlite = "2.6.2"
 coroutines = "1.11.0"
 androidx-core = "1.17.0"
 appcompat = "1.7.1"
@@ -19,6 +19,7 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 
 [libraries]
+sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }

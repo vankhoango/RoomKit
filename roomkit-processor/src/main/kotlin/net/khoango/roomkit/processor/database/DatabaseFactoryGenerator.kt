@@ -25,6 +25,7 @@ internal class DatabaseFactoryGenerator(
             appendLine("import android.content.Context")
             appendLine("import androidx.room.Room")
             appendLine("import androidx.room.RoomDatabase")
+            appendLine("import androidx.sqlite.driver.bundled.BundledSQLiteDriver")
             appendLine()
 
             // Persistent database factory
@@ -50,6 +51,7 @@ internal class DatabaseFactoryGenerator(
                 "        val publicBuilder = builder as " +
                         "RoomDatabase.Builder<${model.qualifiedName}>"
             )
+            appendLine("        publicBuilder.setDriver(BundledSQLiteDriver())")
             appendLine("        publicBuilder.apply(configure).build()")
             appendLine("    }")
             appendLine("}")
@@ -76,6 +78,7 @@ internal class DatabaseFactoryGenerator(
                 "        val publicBuilder = builder as " +
                         "RoomDatabase.Builder<${model.qualifiedName}>"
             )
+            appendLine("        publicBuilder.setDriver(BundledSQLiteDriver())")
             appendLine("        publicBuilder.apply(configure).build()")
             appendLine("    }")
             appendLine("}")
