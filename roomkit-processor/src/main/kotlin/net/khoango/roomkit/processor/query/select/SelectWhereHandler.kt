@@ -1,5 +1,6 @@
 package net.khoango.roomkit.processor.query.select
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
@@ -21,20 +22,20 @@ internal class SelectWhereHandler(
             logger.roomKitError(code, "@SelectWhere $message", method)
             return null
         }
-        if (!method.isAbstract || method.typeParameters.isNotEmpty() ||
+        if (!method.isAbstract || MethodValidator.isGeneric(method) ||
             method.extensionReceiver != null) {
             return fail(DiagnosticCode.SELECT_WHERE_HANDLER_01, "requires an abstract, non-generic, non-extension method.")
         }
         val ref = method.returnType ?: return fail(DiagnosticCode.SELECT_WHERE_HANDLER_02, "requires a return type.")
         val result = ref.resolve()
         val isFlow = result.declaration.qualifiedName?.asString() == "kotlinx.coroutines.flow.Flow"
-        val isSuspend = Modifier.SUSPEND in method.modifiers
+        val isSuspend = MethodValidator.isSuspend(method)
         val list = if (isFlow) result.arguments.singleOrNull()?.type?.resolve()
             ?: return fail(DiagnosticCode.SELECT_WHERE_HANDLER_03, "requires Flow<List<Entity>>.") else result
         val entityType = entityResolver.extractEntityType(ref)
             ?: return fail(DiagnosticCode.SELECT_WHERE_HANDLER_04, "requires List<Entity> or Flow<List<Entity>>.")
         if (result.nullability != Nullability.NOT_NULL || list.nullability != Nullability.NOT_NULL ||
-            entityType.nullability != Nullability.NOT_NULL || isFlow == isSuspend) {
+            entityType.nullability != Nullability.NOT_NULL || !MethodValidator.hasCompatibleExecutionMode(isFlow, isSuspend)) {
             return fail(DiagnosticCode.SELECT_WHERE_HANDLER_05, "requires non-null lists and entities, suspend for lists and non-suspend for Flow.")
         }
         val entity = entityType.declaration as? KSClassDeclaration

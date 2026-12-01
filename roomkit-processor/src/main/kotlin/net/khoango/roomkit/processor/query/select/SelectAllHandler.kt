@@ -1,11 +1,11 @@
 package net.khoango.roomkit.processor.query.select
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
-import com.google.devtools.ksp.symbol.Modifier
 import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.argumentsByName
 import net.khoango.roomkit.processor.common.findAnnotation
@@ -22,11 +22,11 @@ internal class SelectAllHandler(
     override val annotationName: String = AnnotationNames.SELECT_ALL
 
     override fun analyze(method: KSFunctionDeclaration): DaoMethodModel? {
-        if (method.parameters.isNotEmpty()) {
+        if (!MethodValidator.hasParameterCount(method, 0)) {
             logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_01, "@SelectAll methods must not declare parameters.", method)
             return null
         }
-        if (method.typeParameters.isNotEmpty()) {
+        if (MethodValidator.isGeneric(method)) {
             logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_02, "Generic @SelectAll methods are not supported.", method)
             return null
         }
@@ -83,7 +83,7 @@ internal class SelectAllHandler(
             name = method.simpleName.asString(),
             returnType = returnType,
             query = query,
-            isSuspend = Modifier.SUSPEND in method.modifiers,
+            isSuspend = MethodValidator.isSuspend(method),
         )
     }
 

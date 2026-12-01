@@ -1,5 +1,6 @@
 package net.khoango.roomkit.processor.query.select
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
@@ -21,14 +22,14 @@ internal class ExistsHandler(
             logger.roomKitError(code, "@Exists $message", method)
             return null
         }
-        if (!method.isAbstract || method.typeParameters.isNotEmpty() || method.extensionReceiver != null)
+        if (!MethodValidator.isSupportedDeclaration(method))
             return fail(DiagnosticCode.EXISTS_HANDLER_01, "requires an abstract, non-generic, non-extension method.")
         val result = method.returnType?.resolve() ?: return fail(DiagnosticCode.EXISTS_HANDLER_02, "requires a return type.")
         val isFlow = result.declaration.qualifiedName?.asString() == "kotlinx.coroutines.flow.Flow"
-        val isSuspend = Modifier.SUSPEND in method.modifiers
+        val isSuspend = MethodValidator.isSuspend(method)
         val scalar = if (isFlow) result.arguments.singleOrNull()?.type?.resolve()
             ?: return fail(DiagnosticCode.EXISTS_HANDLER_03, "requires Flow<Boolean>.") else result
-        if (isFlow == isSuspend || result.nullability != Nullability.NOT_NULL ||
+        if (!MethodValidator.hasCompatibleExecutionMode(isFlow, isSuspend) || result.nullability != Nullability.NOT_NULL ||
             scalar.nullability != Nullability.NOT_NULL || scalar.declaration.qualifiedName?.asString() != "kotlin.Boolean")
             return fail(DiagnosticCode.EXISTS_HANDLER_04, "requires suspend Boolean or non-suspend Flow<Boolean>.")
         val args = method.findAnnotation(annotationName)?.argumentsByName()

@@ -1,5 +1,6 @@
 package net.khoango.roomkit.processor.query
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
@@ -49,7 +50,7 @@ internal class WhereResolver(
         val property = args["property"] as? String ?: return fail(DiagnosticCode.WHERE_RESOLVER_01, "requires a property.")
         val extras = (args["and"] as? List<*>).orEmpty()
         if (property.isEmpty() && allowEmpty) {
-            if (extras.isNotEmpty() || method.parameters.isNotEmpty() ||
+            if (extras.isNotEmpty() || !MethodValidator.hasParameterCount(method, 0) ||
                 (args["operator"] != null && operator(args["operator"]) != "=")) {
                 return fail(DiagnosticCode.WHERE_RESOLVER_02, "unfiltered queries require no conditions or parameters.")
             }
@@ -60,7 +61,7 @@ internal class WhereResolver(
             val annotation = extra as? KSAnnotation ?: return fail(DiagnosticCode.WHERE_RESOLVER_03, "invalid AND condition.")
             conditions.add(annotation.argumentsByName())
         }
-        if (conditions.size != method.parameters.size) {
+        if (!MethodValidator.hasParameterCount(method, conditions.size)) {
             return fail(DiagnosticCode.WHERE_RESOLVER_04, "requires one parameter per condition, in condition order.")
         }
         val clauses = mutableListOf<String>()
@@ -73,8 +74,7 @@ internal class WhereResolver(
                 ?: return fail(DiagnosticCode.WHERE_RESOLVER_07, "unsupported operator: ${condition["operator"]} (representation: ${condition["operator"]?.javaClass?.name}).")
             val parameter = method.parameters[index]
             val name = parameter.name?.asString() ?: return fail(DiagnosticCode.WHERE_RESOLVER_08, "requires named parameters.")
-            if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) || name.all { it == '_' } ||
-                name in setOf("as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof", "val", "var", "when", "while") || parameter.isVararg) {
+            if (!MethodValidator.isOrdinaryParameter(parameter, name)) {
                 return fail(DiagnosticCode.WHERE_RESOLVER_09, "requires ordinary non-vararg parameter names.")
             }
             val type = parameter.type.resolve()

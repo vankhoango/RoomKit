@@ -1,5 +1,6 @@
 package net.khoango.roomkit.processor.query.delete
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
@@ -20,9 +21,9 @@ internal class DeleteAllHandler(
             logger.roomKitError(code, "@DeleteAll $message", method)
             return null
         }
-        if (!method.isAbstract || method.typeParameters.isNotEmpty() || method.extensionReceiver != null)
+        if (!MethodValidator.isSupportedDeclaration(method))
             return fail(DiagnosticCode.DELETE_ALL_HANDLER_01, "requires an abstract, non-generic, non-extension method.")
-        if (Modifier.SUSPEND !in method.modifiers || method.parameters.isNotEmpty())
+        if (!MethodValidator.isSuspendWithParameterCount(method, 0))
             return fail(DiagnosticCode.DELETE_ALL_HANDLER_02, "requires a parameterless suspend method.")
         val result = method.returnType?.resolve() ?: return fail(DiagnosticCode.DELETE_ALL_HANDLER_03, "requires a return type.")
         if (result.nullability != Nullability.NOT_NULL ||

@@ -1,11 +1,11 @@
 package net.khoango.roomkit.processor.query.select
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
-import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Nullability
 import net.khoango.roomkit.processor.common.AnnotationNames
 import net.khoango.roomkit.processor.common.toKotlinTypeName
@@ -25,8 +25,7 @@ internal class SelectByIdHandler(
             logger.roomKitError(code, "@SelectById $message", method)
             return null
         }
-        if (method.typeParameters.isNotEmpty() || method.extensionReceiver != null ||
-            !method.isAbstract) {
+        if (!MethodValidator.isSupportedDeclaration(method)) {
             return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_01, "requires an abstract, non-generic, non-extension method.")
         }
         val returnType = method.returnType?.resolve()
@@ -36,8 +35,8 @@ internal class SelectByIdHandler(
         val entity = entityType.declaration as? KSClassDeclaration
             ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_04, "requires a Room entity.")
         val isFlow = returnType.declaration.qualifiedName?.asString() == "kotlinx.coroutines.flow.Flow"
-        val isSuspend = Modifier.SUSPEND in method.modifiers
-        if (isFlow == isSuspend) {
+        val isSuspend = MethodValidator.isSuspend(method)
+        if (!MethodValidator.hasCompatibleExecutionMode(isFlow, isSuspend)) {
             return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_05, "requires suspend for a one-time query and non-suspend for Flow.")
         }
         val key = entityResolver.resolvePrimaryKey(entity)
@@ -46,9 +45,7 @@ internal class SelectByIdHandler(
             ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_07, "requires exactly one parameter.")
         val name = parameter.name?.asString()
             ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_08, "requires a named parameter.")
-        if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) ||
-            name in setOf("as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof", "val", "var", "when", "while") ||
-            name.all { it == '_' } || parameter.isVararg) {
+        if (!MethodValidator.isOrdinaryParameter(parameter, name)) {
             return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_09, "requires an ordinary non-vararg parameter name.")
         }
         val parameterType = parameter.type.resolve()

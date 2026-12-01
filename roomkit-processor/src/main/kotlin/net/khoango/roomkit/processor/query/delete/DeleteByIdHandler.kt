@@ -1,5 +1,6 @@
 package net.khoango.roomkit.processor.query.delete
 
+import net.khoango.roomkit.processor.common.MethodValidator
 import com.google.devtools.ksp.processing.KSPLogger
 import net.khoango.roomkit.processor.common.DiagnosticCode
 import net.khoango.roomkit.processor.common.roomKitError
@@ -21,9 +22,9 @@ internal class DeleteByIdHandler(
             logger.roomKitError(code, "@DeleteById $message", method)
             return null
         }
-        if (!method.isAbstract || method.typeParameters.isNotEmpty() || method.extensionReceiver != null)
+        if (!MethodValidator.isSupportedDeclaration(method))
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_01, "requires an abstract, non-generic, non-extension method.")
-        if (Modifier.SUSPEND !in method.modifiers || method.parameters.size != 1)
+        if (!MethodValidator.isSuspendWithParameterCount(method, 1))
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_02, "requires a suspend method with exactly one parameter.")
         val result = method.returnType?.resolve() ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_03, "requires a return type.")
         if (result.nullability != Nullability.NOT_NULL ||
@@ -40,9 +41,7 @@ internal class DeleteByIdHandler(
             ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_09, "requires exactly one parameter.")
         val name = parameter.name?.asString()
             ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_10, "requires a named parameter.")
-        if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) ||
-            name in setOf("as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is", "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "typeof", "val", "var", "when", "while") ||
-            name.all { it == '_' } || parameter.isVararg) {
+        if (!MethodValidator.isOrdinaryParameter(parameter, name)) {
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_11, "requires an ordinary non-vararg parameter name.")
         }
         val parameterType = parameter.type.resolve()
