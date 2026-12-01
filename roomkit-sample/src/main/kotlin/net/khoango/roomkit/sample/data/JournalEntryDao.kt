@@ -5,6 +5,7 @@ import androidx.room.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.Count
 import net.khoango.roomkit.DeleteAll
+import net.khoango.roomkit.DeleteWhere
 import net.khoango.roomkit.DeleteById
 import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
@@ -101,4 +102,17 @@ interface JournalEntryDao {
 
     @DeleteById(entity = JournalEntryEntity::class)
     suspend fun removeEntry(entryId: Long)
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "caption")
+    suspend fun deleteByCaption(caption: String): Int
+
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "id", operator = WhereOperator.LESS_THAN)
+    suspend fun deleteBefore(id: Long): Int
+
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "id",
+        operator = WhereOperator.GREATER_THAN_OR_EQUAL,
+        and = [WhereCondition("id", WhereOperator.LESS_THAN_OR_EQUAL)])
+    suspend fun deleteRange(min: Long, max: Long): Int
+
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "caption", operator = WhereOperator.LIKE)
+    suspend fun deleteMatching(pattern: String)
 }
