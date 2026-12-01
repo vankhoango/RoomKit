@@ -54,4 +54,51 @@ class DatabaseFactoryNamingTest {
             database.close()
         }
     }
+    @Test fun persistentFactoryReopensDatabase() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "roomkit-factory-${java.util.UUID.randomUUID()}.db"
+        val entry = MembershipEntity(3L, "C", "owner")
+        var configured = 0
+        try {
+            val first: SampleDatabase = buildAppDatabase(SampleDatabase::class, context, name) {
+                configured++
+            }
+            try {
+                assertEquals(1, configured)
+                first.membershipDao().insert(entry)
+            } finally {
+                first.close()
+            }
+            val second = buildAppDatabase(SampleDatabase::class, context, name) {
+                configured++
+            }
+            try {
+                assertEquals(2, configured)
+                assertEquals(entry, second.membershipDao().find(3L, "C"))
+            } finally {
+                second.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun inMemoryFactoryInvokesConfigurationOnce() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var configured = 0
+        val configure: RoomDatabase.Builder<SampleDatabase>.() -> Unit = {
+            configured++
+            setDriver(AndroidSQLiteDriver())
+        }
+        val database = buildInMemoryAppDatabase(SampleDatabase::class, context, configure)
+        try {
+            assertEquals(1, configured)
+            val entry = MembershipEntity(4L, "D", "member")
+            database.membershipDao().insert(entry)
+            assertEquals(entry, database.membershipDao().find(4L, "D"))
+            assertEquals(1, configured)
+        } finally {
+            database.close()
+        }
+    }
 }

@@ -28,6 +28,19 @@ internal class DatabaseFactoryGenerator(
             appendLine("import androidx.sqlite.driver.bundled.BundledSQLiteDriver")
             appendLine()
 
+            // Keep the actual generated builder type for construction. The public
+            // configuration receiver is invariant, so isolate its compatibility cast.
+            appendLine("private fun RoomDatabase.Builder<${model.generatedName}>.roomKitConfigure${model.simpleName}(")
+            appendLine("    configure: RoomDatabase.Builder<${model.qualifiedName}>.() -> Unit,")
+            appendLine("): RoomDatabase.Builder<${model.generatedName}> {")
+            appendLine("    setDriver(BundledSQLiteDriver())")
+            appendLine("    @Suppress(\"UNCHECKED_CAST\")")
+            appendLine("    val publicBuilder = this as RoomDatabase.Builder<${model.qualifiedName}>")
+            appendLine("    configure.invoke(publicBuilder)")
+            appendLine("    return this")
+            appendLine("}")
+            appendLine()
+
             // Persistent database factory
             appendLine(
                 "public fun ${model.factoryFunctionName}("
@@ -45,15 +58,7 @@ internal class DatabaseFactoryGenerator(
                 "        ${model.generatedName}::class.java,"
             )
             appendLine("        name,")
-            appendLine("    ).let { builder ->")
-            appendLine("        @Suppress(\"UNCHECKED_CAST\")")
-            appendLine(
-                "        val publicBuilder = builder as " +
-                        "RoomDatabase.Builder<${model.qualifiedName}>"
-            )
-            appendLine("        publicBuilder.setDriver(BundledSQLiteDriver())")
-            appendLine("        publicBuilder.apply(configure).build()")
-            appendLine("    }")
+            appendLine("    ).roomKitConfigure${model.simpleName}(configure).build()")
             appendLine("}")
             appendLine()
 
@@ -72,15 +77,7 @@ internal class DatabaseFactoryGenerator(
             appendLine(
                 "        ${model.generatedName}::class.java,"
             )
-            appendLine("    ).let { builder ->")
-            appendLine("        @Suppress(\"UNCHECKED_CAST\")")
-            appendLine(
-                "        val publicBuilder = builder as " +
-                        "RoomDatabase.Builder<${model.qualifiedName}>"
-            )
-            appendLine("        publicBuilder.setDriver(BundledSQLiteDriver())")
-            appendLine("        publicBuilder.apply(configure).build()")
-            appendLine("    }")
+            appendLine("    ).roomKitConfigure${model.simpleName}(configure).build()")
             appendLine("}")
             appendLine()
 
