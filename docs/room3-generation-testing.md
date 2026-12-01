@@ -1,6 +1,6 @@
 # Phase 5.7.5 — Room 3 generation regression
 
-Run `:roomkit-processor:test` (one new JVM TestKit test), then
+Run `:roomkit-compiler:test` (one new JVM TestKit test), then
 `:roomkit-sample:verifyRoomKitRoom3Generation`. The latter depends on the real
 Android debug build and checks four RoomKit-generated Kotlin files. It is an
 explicit verification task, not an additional JUnit or instrumentation test.

@@ -45,8 +45,8 @@ ksp {
 }
 
 dependencies {
-    implementation(project(":roomkit-annotations"))
-    ksp(project(":roomkit-processor"))
+    implementation(project(":roomkit-runtime"))
+    ksp(project(":roomkit-compiler"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.appcompat)
