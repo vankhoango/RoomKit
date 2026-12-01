@@ -20,6 +20,14 @@ internal class CompilationTestSupport(private val projectDir: File) {
         compileFiles(mapOf("Fixture.kt" to source), expectFailure)
 
     fun compileFiles(sources: Map<String, String>, expectFailure: Boolean = false): BuildResult {
+        val agent = File(property("coverageAgent")).invariantSeparatorsPath
+        val data = File(property("coverageFile")).invariantSeparatorsPath
+        require(',' !in agent && ',' !in data) { "JaCoCo paths must not contain commas" }
+        val agentArg = "-javaagent:$agent=destfile=$data,append=true,dumponexit=false,jmx=true,includes=net.khoango.roomkit.processor.*"
+        write("gradle.properties", """
+            org.gradle.jvmargs=-Xmx2g "$agentArg"
+            org.gradle.configuration-cache=false
+        """)
         write("settings.gradle.kts", """
             pluginManagement {
                 repositories { google(); mavenCentral(); gradlePluginPortal() }
@@ -31,6 +39,15 @@ internal class CompilationTestSupport(private val projectDir: File) {
                 repositories { google(); mavenCentral() }
             }
             rootProject.name = "roomkit-fixture"
+            // Dump even when KSP intentionally fails a negative compilation test.
+            // KSP2 runs in the fixture Gradle JVM; do not wait for daemon shutdown.
+            gradle.buildFinished {
+                val server = java.lang.management.ManagementFactory.getPlatformMBeanServer()
+                server.invoke(
+                    javax.management.ObjectName("org.jacoco:type=Runtime"),
+                    "dump", arrayOf<Any>(true), arrayOf("boolean")
+                )
+            }
         """)
         // Use a file list rather than embedding Windows paths in Kotlin DSL strings.
         write("processor-classpath.txt", property("processorClasspath")
