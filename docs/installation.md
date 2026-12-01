@@ -6,12 +6,12 @@
 
 Project baseline: Kotlin 2.3.21, KSP 2.3.14, Room 2.8.5, AGP 8.13.2, Gradle 8.13, JVM toolchain 17, minSdk 23, sample compileSdk 36. Keep the repository version catalog authoritative. No published Maven coordinates are assumed.
 
-Include `:roomkit-annotations` and `:roomkit-processor` in your Gradle settings. In the Android consumer module, apply the Android, Kotlin Android and KSP plugins using your existing version catalog. Add:
+Include `:roomkit-runtime` and `:roomkit-compiler` in your Gradle settings. In the Android consumer module, apply the Android, Kotlin Android and KSP plugins using your existing version catalog. Add:
 
 ```kotlin
 dependencies {
-    implementation(project(":roomkit-annotations"))
-    ksp(project(":roomkit-processor"))
+    implementation(project(":roomkit-runtime"))
+    ksp(project(":roomkit-compiler"))
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

@@ -1,7 +1,7 @@
 package net.khoango.roomkit.sample.data
 
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.Count
 import net.khoango.roomkit.DeleteAll

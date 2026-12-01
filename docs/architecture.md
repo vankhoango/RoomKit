@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-RoomKit is a KSP source generator, not a runtime ORM. Modules: roomkit-annotations (public API), roomkit-processor (KSP analysis and generation), roomkit-sample (Android integration and tests).
+RoomKit is a KSP source generator, not a runtime ORM. Modules: roomkit-runtime (public API), roomkit-compiler (KSP analysis and generation), roomkit-sample (Android integration and tests).
 
 ```text
 Original DAO + entity metadata

@@ -178,7 +178,7 @@ suspend fun deleteById(id: Long): Int
 
 ## Quick start
 
-Use the local `roomkit-annotations` and `roomkit-processor` modules with Room's own KSP compiler. See [installation](docs/installation.md) for configuration.
+Use the local `roomkit-runtime` and `roomkit-compiler` modules with Room's own KSP compiler. See [installation](docs/installation.md) for configuration.
 
 ```kotlin
 import androidx.room.Entity

@@ -1,9 +1,9 @@
-
 [versions]
 agp = "8.13.2"
 kotlin = "2.3.21"
 ksp = "2.3.14"
-room = "2.8.5"
+room = "3.0.3"
+sqlite = "2.6.2"
 coroutines = "1.11.0"
 androidx-core = "1.17.0"
 appcompat = "1.7.1"
@@ -19,9 +19,9 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 
 [libraries]
-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 ksp-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
@@ -31,4 +31,4 @@ activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activ
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-ext" }
-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+room-testing = { module = "androidx.room3:room3-testing", version.ref = "room" }
