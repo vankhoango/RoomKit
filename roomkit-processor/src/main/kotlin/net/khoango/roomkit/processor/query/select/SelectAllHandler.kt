@@ -22,8 +22,9 @@ internal class SelectAllHandler(
     override val annotationName: String = AnnotationNames.SELECT_ALL
 
     override fun analyze(method: KSFunctionDeclaration): DaoMethodModel? {
-        if (!MethodValidator.hasParameterCount(method, 0)) {
-            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_01, "@SelectAll methods must not declare parameters.", method)
+        val dynamic = method.findAnnotation(annotationName)?.argumentsByName()?.get("paginated") == true
+        if (!MethodValidator.hasParameterCount(method, if (dynamic) 2 else 0)) {
+            logger.roomKitError(DiagnosticCode.SELECT_ALL_HANDLER_01, "@SelectAll methods require no parameters, or two pagination parameters when paginated.", method)
             return null
         }
         if (MethodValidator.isGeneric(method)) {
@@ -56,15 +57,14 @@ internal class SelectAllHandler(
             return null
         }
         val args = method.findAnnotation(annotationName)?.argumentsByName() ?: return null
-        val options = extractSelectAllOptions(method) ?: return null
+        extractSelectAllOptions(method) ?: return null
         val sorting = net.khoango.roomkit.processor.query.SortResolver(logger, entityResolver).resolve(method, entityDeclaration, args, "@SelectAll", DiagnosticCode.SELECT_ALL_HANDLER_06, DiagnosticCode.SELECT_ALL_HANDLER_09, DiagnosticCode.SORT_RESOLVER_04) ?: return null
 
+        val pagination = net.khoango.roomkit.processor.query.PaginationResolver(logger).resolve(method, args, sorting, "@SelectAll", DiagnosticCode.SELECT_ALL_HANDLER_07) ?: return null
         val query = buildString {
             append("SELECT * FROM `$tableName`")
             append(sorting)
-            if (options.limit >= 0) {
-                append(" LIMIT ${options.limit}")
-            }
+            append(pagination.sql)
         }
         val returnType = returnTypeRef.resolve().toKotlinTypeName()
 
@@ -73,6 +73,7 @@ internal class SelectAllHandler(
             returnType = returnType,
             query = query,
             isSuspend = MethodValidator.isSuspend(method),
+            parameters = pagination.parameters,
         )
     }
 

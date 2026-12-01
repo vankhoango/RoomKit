@@ -14,4 +14,6 @@ public annotation class SelectWhere(
     val limit: Int = -1,
     val or: Array<WhereCondition> = [],
     val sort: Array<SortCondition> = [],
+    val offset: Int = 0,
+    val paginated: Boolean = false,
 )

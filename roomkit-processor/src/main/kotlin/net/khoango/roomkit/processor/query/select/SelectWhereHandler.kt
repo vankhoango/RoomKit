@@ -43,19 +43,19 @@ internal class SelectWhereHandler(
         if (!entityResolver.isEntity(entity)) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_07, "requires a Room entity.")
         val args = method.findAnnotation(annotationName)?.argumentsByName()
             ?: return fail(DiagnosticCode.SELECT_WHERE_HANDLER_08, "cannot read annotation.")
-        val where = WhereResolver(logger, entityResolver).resolve(method, entity, args, "@SelectWhere")
-            ?: return null
         val limit = args["limit"] as? Int ?: -1
         if (limit < -1) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_09, "invalid limit.")
         val sorting = net.khoango.roomkit.processor.query.SortResolver(logger, entityResolver).resolve(method, entity, args, "@SelectWhere", DiagnosticCode.SELECT_WHERE_HANDLER_10, DiagnosticCode.SELECT_WHERE_HANDLER_09, DiagnosticCode.SELECT_WHERE_HANDLER_11) ?: return null
+        val pagination = net.khoango.roomkit.processor.query.PaginationResolver(logger).resolve(method, args, sorting, "@SelectWhere", DiagnosticCode.SELECT_WHERE_HANDLER_09) ?: return null
+        val where = WhereResolver(logger, entityResolver).resolve(method, entity, args, "@SelectWhere", trailingParameters = pagination.parameters.size) ?: return null
         val table = entityResolver.resolveTableName(entity)
         if ('`' in table) return fail(DiagnosticCode.SELECT_WHERE_HANDLER_11, "unsupported SQL identifier.")
         val query = buildString {
             append("SELECT * FROM `$table`")
             append(where.sql)
             append(sorting)
-            if (limit >= 0) append(" LIMIT $limit")
+            append(pagination.sql)
         }
-        return DaoMethodModel(method.simpleName.asString(), result.toKotlinTypeName(), query, isSuspend, where.parameters)
+        return DaoMethodModel(method.simpleName.asString(), result.toKotlinTypeName(), query, isSuspend, where.parameters + pagination.parameters)
     }
 }

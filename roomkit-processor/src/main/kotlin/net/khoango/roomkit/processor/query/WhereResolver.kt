@@ -47,6 +47,7 @@ internal class WhereResolver(
         args: Map<String, Any?>,
         label: String,
         allowEmpty: Boolean = false,
+        trailingParameters: Int = 0,
     ): WhereModel? {
         fun fail(code: DiagnosticCode, message: String): WhereModel? {
             logger.roomKitError(code, "$label $message", method)
@@ -77,7 +78,7 @@ internal class WhereResolver(
                 ?: return fail(DiagnosticCode.WHERE_RESOLVER_07, "unsupported operator: ${condition["operator"]}.")
         }
         fun parameterless(op: String) = op == "IS NULL" || op == "IS NOT NULL"
-        if (!MethodValidator.hasParameterCount(method, operators.count { !parameterless(it) })) {
+        if (!MethodValidator.hasParameterCount(method, operators.count { !parameterless(it) } + trailingParameters)) {
             return fail(DiagnosticCode.WHERE_RESOLVER_04, "requires one parameter per parameterized condition, in condition order.")
         }
         var parameterIndex = 0

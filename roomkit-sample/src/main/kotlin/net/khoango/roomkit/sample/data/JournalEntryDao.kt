@@ -219,4 +219,12 @@ interface JournalEntryDao {
 
     @SelectOne(sort = [SortCondition("caption"), SortCondition("id", true)])
     suspend fun firstMultiSorted(): JournalEntryEntity?
+    @SelectAll(orderBy = "id", limit = 2, offset = 2)
+    suspend fun staticPage(): List<JournalEntryEntity>
+
+    @SelectAll(orderBy = "id", paginated = true)
+    fun observePage(limit: Int, offset: Int): Flow<List<JournalEntryEntity>>
+
+    @SelectWhere("caption", orderBy = "id", paginated = true)
+    suspend fun captionPage(caption: String, limit: Int, offset: Int): List<JournalEntryEntity>
 }
