@@ -25,8 +25,8 @@ internal class DeleteByIdHandler(
         }
         if (!MethodValidator.isSupportedDeclaration(method))
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_01, "requires an abstract, non-generic, non-extension method.")
-        if (!MethodValidator.isSuspendWithParameterCount(method, 1))
-            return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_02, "requires a suspend method with exactly one parameter.")
+        if (!MethodValidator.isSuspend(method) || method.parameters.isEmpty())
+            return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_02, "requires a suspend method with at least one parameter.")
         val result = method.returnType?.resolve() ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_03, "requires a return type.")
         if (result.nullability != Nullability.NOT_NULL ||
             result.declaration.qualifiedName?.asString() !in setOf("kotlin.Int", "kotlin.Unit"))
@@ -36,30 +36,35 @@ internal class DeleteByIdHandler(
         val entity = (args["entity"] as? KSType)?.declaration as? KSClassDeclaration
             ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_06, "requires an entity class.")
         if (!entityResolver.isEntity(entity)) return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_07, "requires a Room entity.")
-        val key = entityResolver.resolvePrimaryKey(entity)
-            ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_08, "requires exactly one supported non-embedded primary key.")
-        val parameter = method.parameters.singleOrNull()
-            ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_09, "requires exactly one parameter.")
-        val name = parameter.name?.asString()
-            ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_10, "requires a named parameter.")
-        if (!MethodValidator.isOrdinaryParameter(parameter, name)) {
-            return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_11, "requires an ordinary non-vararg parameter name.")
-        }
-        val parameterType = parameter.type.resolve()
-        val keyType = PrimaryKeyValidator.resolveKeyType(entity, key.propertyName) ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_12, "cannot resolve primary key type.")
-        if (!PrimaryKeyValidator.matchesParameterType(parameterType, keyType)) {
-            return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_13, "parameter type must match the primary key type and be non-null.")
-        }
+        val keys = entityResolver.resolvePrimaryKeys(entity)
+            ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_08, "requires supported non-embedded primary keys.")
+        if (method.parameters.size != keys.size)
+            return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_09, "requires one parameter per primary key column in declared order.")
         val table = entityResolver.resolveTableName(entity)
-        if ('`' in table || '`' in key.columnName) {
+        if ('`' in table || keys.any { '`' in it.columnName })
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_14, "does not support identifiers containing backticks.")
+        val parameters = mutableListOf<DaoParameterModel>()
+        val clauses = mutableListOf<String>()
+        for ((key, parameter) in keys.zip(method.parameters)) {
+            val name = parameter.name?.asString()
+                ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_10, "requires a named parameter.")
+            if (!MethodValidator.isOrdinaryParameter(parameter, name))
+                return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_11, "requires an ordinary non-vararg parameter name.")
+            val parameterType = parameter.type.resolve()
+            val keyType = PrimaryKeyValidator.resolveKeyType(entity, key.propertyName)
+                ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_12, "cannot resolve primary key type.")
+            if (!PrimaryKeyValidator.matchesParameterType(parameterType, keyType))
+                return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_13, "parameter type must match the primary key type and be non-null.")
+            parameters += DaoParameterModel(name, parameterType.toKotlinTypeName())
+            clauses += "`${key.columnName}` = :$name"
         }
+        val where = clauses.joinToString(" AND ")
         return DaoMethodModel(
             name = method.simpleName.asString(),
             returnType = result.toKotlinTypeName(),
-            query = "DELETE FROM `$table` WHERE `${key.columnName}` = :$name",
+            query = "DELETE FROM `$table` WHERE $where",
             isSuspend = true,
-            parameters = listOf(DaoParameterModel(name, parameterType.toKotlinTypeName())),
+            parameters = parameters,
         )
     }
 }

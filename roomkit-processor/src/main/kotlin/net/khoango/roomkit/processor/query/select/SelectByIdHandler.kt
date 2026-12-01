@@ -39,30 +39,35 @@ internal class SelectByIdHandler(
         if (!MethodValidator.hasCompatibleExecutionMode(isFlow, isSuspend)) {
             return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_05, "requires suspend for a one-time query and non-suspend for Flow.")
         }
-        val key = entityResolver.resolvePrimaryKey(entity)
-            ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_06, "requires exactly one supported non-embedded primary key.")
-        val parameter = method.parameters.singleOrNull()
-            ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_07, "requires exactly one parameter.")
-        val name = parameter.name?.asString()
-            ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_08, "requires a named parameter.")
-        if (!MethodValidator.isOrdinaryParameter(parameter, name)) {
-            return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_09, "requires an ordinary non-vararg parameter name.")
-        }
-        val parameterType = parameter.type.resolve()
-        val keyType = PrimaryKeyValidator.resolveKeyType(entity, key.propertyName) ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_10, "cannot resolve primary key type.")
-        if (!PrimaryKeyValidator.matchesParameterType(parameterType, keyType)) {
-            return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_11, "parameter type must match the primary key type and be non-null.")
-        }
+        val keys = entityResolver.resolvePrimaryKeys(entity)
+            ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_06, "requires supported non-embedded primary keys.")
+        if (method.parameters.size != keys.size)
+            return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_07, "requires one parameter per primary key column in declared order.")
         val table = entityResolver.resolveTableName(entity)
-        if ('`' in table || '`' in key.columnName) {
+        if ('`' in table || keys.any { '`' in it.columnName })
             return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_12, "does not support identifiers containing backticks.")
+        val parameters = mutableListOf<DaoParameterModel>()
+        val clauses = mutableListOf<String>()
+        for ((key, parameter) in keys.zip(method.parameters)) {
+            val name = parameter.name?.asString()
+                ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_08, "requires a named parameter.")
+            if (!MethodValidator.isOrdinaryParameter(parameter, name))
+                return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_09, "requires an ordinary non-vararg parameter name.")
+            val parameterType = parameter.type.resolve()
+            val keyType = PrimaryKeyValidator.resolveKeyType(entity, key.propertyName)
+                ?: return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_10, "cannot resolve primary key type.")
+            if (!PrimaryKeyValidator.matchesParameterType(parameterType, keyType))
+                return fail(DiagnosticCode.SELECT_BY_ID_HANDLER_11, "parameter type must match the primary key type and be non-null.")
+            parameters += DaoParameterModel(name, parameterType.toKotlinTypeName())
+            clauses += "`${key.columnName}` = :$name"
         }
+        val where = clauses.joinToString(" AND ")
         return DaoMethodModel(
             name = method.simpleName.asString(),
             returnType = returnType.toKotlinTypeName(),
-            query = "SELECT * FROM `$table` WHERE `${key.columnName}` = :$name",
+            query = "SELECT * FROM `$table` WHERE $where",
             isSuspend = isSuspend,
-            parameters = listOf(DaoParameterModel(name, parameterType.toKotlinTypeName())),
+            parameters = parameters,
         )
     }
 }

@@ -129,19 +129,25 @@ internal class EntityResolver {
         return type.takeIf { isEntity(declaration) }
     }
 
-    /** Resolves one ordinary primary key; unsupported or ambiguous keys return null. */
-    fun resolvePrimaryKey(entity: KSClassDeclaration): EntityColumnModel? {
+    /** Single-key operations deliberately reject composite keys. */
+    fun resolvePrimaryKey(entity: KSClassDeclaration): EntityColumnModel? =
+        resolvePrimaryKeys(entity)?.singleOrNull()
+
+    /** Resolves all key columns in the declared Room primaryKeys order. */
+    fun resolvePrimaryKeys(entity: KSClassDeclaration): List<EntityColumnModel>? {
         val columns = resolveColumns(entity)
         val declaredKeys = (entity.findAnnotation(AnnotationNames.ROOM_ENTITY)
-            ?.argumentsByName()?.get("primaryKeys") as? List<*>)
-            .orEmpty().filterIsInstance<String>()
+            ?.argumentsByName()?.get("primaryKeys") as? List<*>).orEmpty()
         if (declaredKeys.isNotEmpty()) {
-            val key = declaredKeys.singleOrNull() ?: return null
-            return columns.singleOrNull { it.columnName == key }
+            val names = declaredKeys.map { it as? String ?: return null }
+            if (names.distinct().size != names.size) return null
+            return names.map { name ->
+                columns.singleOrNull { it.columnName == name } ?: return null
+            }
         }
         val property = entity.getAllProperties()
             .filter { it.hasAnnotation(AnnotationNames.ROOM_PRIMARY_KEY) }
             .toList().singleOrNull() ?: return null
-        return columns.singleOrNull { it.propertyName == property.simpleName.asString() }
+        return listOf(columns.singleOrNull { it.propertyName == property.simpleName.asString() } ?: return null)
     }
 }

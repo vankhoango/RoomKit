@@ -95,10 +95,10 @@ class CompilationCoverageTest {
     """, "RK1211")
 
     @Test
-    fun selectByIdRejectsCompositeKey() = rejects("""
+    fun selectByIdRejectsIncompleteCompositeKey() = rejects("""
         @SelectById
         suspend fun bad(id: Long): Composite?
-    """, "RK1206")
+    """, "RK1207")
 
     @Test
     fun selectWhereRejectsUnknownProperty() = rejects("""
@@ -143,10 +143,10 @@ class CompilationCoverageTest {
     """, "RK1813")
 
     @Test
-    fun deleteByIdRejectsCompositeKey() = rejects("""
+    fun deleteByIdRejectsIncompleteCompositeKey() = rejects("""
         @DeleteById(entity = Composite::class)
         suspend fun bad(id: Long): Int
-    """, "RK1808")
+    """, "RK1809")
 
     @Test
     fun rejectsConflictingAnnotations() = rejects("""
