@@ -168,4 +168,26 @@ interface JournalEntryDao {
     /** An empty exclusion list deletes every row. */
     @DeleteWhere(entity = JournalEntryEntity::class, property = "id", operator = WhereOperator.NOT_IN)
     suspend fun deleteExcept(ids: List<Long>): Int
+
+    @SelectWhere("note", operator = WhereOperator.IS_NULL)
+    suspend fun findWithoutNote(): List<JournalEntryEntity>
+
+    @SelectWhere("note", operator = WhereOperator.IS_NOT_NULL)
+    fun observeWithNote(): Flow<List<JournalEntryEntity>>
+
+    @SelectWhere("id", operator = WhereOperator.GREATER_THAN,
+        and = [WhereCondition("note", WhereOperator.IS_NULL), WhereCondition("caption", WhereOperator.IN)])
+    suspend fun findWithoutNoteAfter(minId: Long, captions: List<String>): List<JournalEntryEntity>
+
+    @SelectOne(property = "note", operator = WhereOperator.IS_NOT_NULL, orderBy = "id", descending = true)
+    suspend fun latestWithNote(): JournalEntryEntity?
+
+    @Count(entity = JournalEntryEntity::class, property = "note", operator = WhereOperator.IS_NULL)
+    suspend fun countWithoutNote(): Long
+
+    @Exists(entity = JournalEntryEntity::class, property = "note", operator = WhereOperator.IS_NOT_NULL)
+    suspend fun hasNotes(): Boolean
+
+    @DeleteWhere(entity = JournalEntryEntity::class, property = "note", operator = WhereOperator.IS_NOT_NULL)
+    suspend fun deleteWithNote(): Int
 }

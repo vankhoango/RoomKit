@@ -8,4 +8,5 @@ data class JournalEntryEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val caption: String,
+    val note: String? = null,
 )

@@ -35,6 +35,8 @@ internal class WhereResolver(
             "LIKE" -> "LIKE"
             "IN" -> "IN"
             "NOT_IN" -> "NOT IN"
+            "IS_NULL" -> "IS NULL"
+            "IS_NOT_NULL" -> "IS NOT NULL"
             else -> null
         }
     }
@@ -64,18 +66,28 @@ internal class WhereResolver(
             val annotation = extra as? KSAnnotation ?: return fail(DiagnosticCode.WHERE_RESOLVER_03, "invalid AND condition.")
             conditions.add(annotation.argumentsByName())
         }
-        if (!MethodValidator.hasParameterCount(method, conditions.size)) {
-            return fail(DiagnosticCode.WHERE_RESOLVER_04, "requires one parameter per condition, in condition order.")
+        val operators = conditions.map { condition ->
+            if (condition["operator"] == null) "=" else operator(condition["operator"])
+                ?: return fail(DiagnosticCode.WHERE_RESOLVER_07, "unsupported operator: ${condition["operator"]}.")
         }
+        fun parameterless(op: String) = op == "IS NULL" || op == "IS NOT NULL"
+        if (!MethodValidator.hasParameterCount(method, operators.count { !parameterless(it) })) {
+            return fail(DiagnosticCode.WHERE_RESOLVER_04, "requires one parameter per parameterized condition, in condition order.")
+        }
+        var parameterIndex = 0
         val clauses = mutableListOf<String>()
         val parameters = mutableListOf<DaoParameterModel>()
         for ((index, condition) in conditions.withIndex()) {
             val property = condition["property"] as? String ?: return fail(DiagnosticCode.WHERE_RESOLVER_05, "requires a property.")
             val column = entityResolver.resolveColumn(entity, property)
                 ?: return fail(DiagnosticCode.WHERE_RESOLVER_06, "unknown or unsupported property '$property'.")
-            val op = if (condition["operator"] == null) "=" else operator(condition["operator"])
-                ?: return fail(DiagnosticCode.WHERE_RESOLVER_07, "unsupported operator: ${condition["operator"]} (representation: ${condition["operator"]?.javaClass?.name}).")
-            val parameter = method.parameters[index]
+            val op = operators[index]
+            if ('`' in column.columnName) return fail(DiagnosticCode.WHERE_RESOLVER_13, "unsupported column identifier.")
+            if (parameterless(op)) {
+                clauses.add("`${column.columnName}` $op")
+                continue
+            }
+            val parameter = method.parameters[parameterIndex++]
             val name = parameter.name?.asString() ?: return fail(DiagnosticCode.WHERE_RESOLVER_08, "requires named parameters.")
             if (!MethodValidator.isOrdinaryParameter(parameter, name)) {
                 return fail(DiagnosticCode.WHERE_RESOLVER_09, "requires ordinary non-vararg parameter names.")
@@ -94,7 +106,6 @@ internal class WhereResolver(
             if (op == "LIKE" && type.declaration.qualifiedName?.asString() != "kotlin.String") {
                 return fail(DiagnosticCode.WHERE_RESOLVER_12, "LIKE requires a String property and parameter.")
             }
-            if ('`' in column.columnName) return fail(DiagnosticCode.WHERE_RESOLVER_13, "unsupported column identifier.")
             val binding = if (collectionOperator) "(:$name)" else ":$name"
             clauses.add("`${column.columnName}` $op $binding")
             parameters.add(DaoParameterModel(name, type.toKotlinTypeName()))

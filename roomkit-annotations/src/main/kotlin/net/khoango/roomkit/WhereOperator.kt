@@ -6,4 +6,6 @@ public enum class WhereOperator {
     IN,
     /** Empty collections match every row; use care with deletion queries. */
     NOT_IN,
+    IS_NULL,
+    IS_NOT_NULL,
 }
