@@ -12,6 +12,7 @@ import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectOne
 import net.khoango.roomkit.SelectAll
 import net.khoango.roomkit.SelectById
+import net.khoango.roomkit.SelectByIds
 import net.khoango.roomkit.SelectWhere
 import net.khoango.roomkit.WhereOperator
 import net.khoango.roomkit.WhereCondition
@@ -124,4 +125,12 @@ interface JournalEntryDao {
 
     @SelectOne(property = "caption", orderBy = "id", descending = true)
     fun observeLatestByCaption(caption: String): Flow<JournalEntryEntity?>
+    @SelectByIds
+    suspend fun findByIds(ids: List<Long>): List<JournalEntryEntity>
+
+    @SelectByIds
+    fun observeByIds(ids: Set<Long>): Flow<List<JournalEntryEntity>>
+
+    @SelectByIds
+    suspend fun findByCollection(ids: Collection<Long>): List<JournalEntryEntity>
 }

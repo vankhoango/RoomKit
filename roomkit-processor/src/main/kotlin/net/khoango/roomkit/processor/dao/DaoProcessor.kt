@@ -22,6 +22,7 @@ import net.khoango.roomkit.processor.query.select.CountHandler
 import net.khoango.roomkit.processor.query.select.ExistsHandler
 import net.khoango.roomkit.processor.query.select.SelectOneHandler
 import net.khoango.roomkit.processor.query.select.SelectAllHandler
+import net.khoango.roomkit.processor.query.select.SelectByIdsHandler
 import net.khoango.roomkit.processor.query.select.SelectByIdHandler
 import net.khoango.roomkit.processor.query.select.SelectWhereHandler
 
@@ -35,6 +36,7 @@ internal class DaoProcessor(
         SelectAllHandler(logger),
         SelectOneHandler(logger),
         SelectByIdHandler(logger),
+        SelectByIdsHandler(logger),
         SelectWhereHandler(logger),
         CountHandler(logger),
         ExistsHandler(logger),
