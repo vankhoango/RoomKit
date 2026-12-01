@@ -29,7 +29,8 @@ internal class DaoGenerator(
         }
 
         val file = codeGenerator.createNewFile(
-            Dependencies(false, sourceFile),
+            // DAO SQL depends on entity metadata, not just the DAO declaration.
+            Dependencies(aggregating = true, sourceFile),
             packageName,
             generatedName,
         )

@@ -11,11 +11,15 @@ internal class CompilationTestSupport(private val projectDir: File) {
     private fun write(path: String, content: String) {
         File(projectDir, path).apply {
             parentFile.mkdirs()
-            writeText(content.trimIndent() + "\n")
+            val normalized = content.trimIndent() + "\n"
+            if (!exists() || readText() != normalized) writeText(normalized)
         }
     }
 
-    fun compile(source: String, expectFailure: Boolean = false): BuildResult {
+    fun compile(source: String, expectFailure: Boolean = false): BuildResult =
+        compileFiles(mapOf("Fixture.kt" to source), expectFailure)
+
+    fun compileFiles(sources: Map<String, String>, expectFailure: Boolean = false): BuildResult {
         write("settings.gradle.kts", """
             pluginManagement {
                 repositories { google(); mavenCentral(); gradlePluginPortal() }
@@ -44,7 +48,13 @@ internal class CompilationTestSupport(private val projectDir: File) {
             }
             kotlin { jvmToolchain(17) }
         """)
-        write("src/main/kotlin/fixture/Fixture.kt", source)
+        sources.forEach { (name, source) ->
+            val path = "src/main/kotlin/fixture/$name"
+            val content = source.trimIndent() + "\n"
+            if (!File(projectDir, path).exists() || File(projectDir, path).readText() != content) {
+                write(path, source)
+            }
+        }
         val runner = GradleRunner.create()
             .withProjectDir(projectDir)
             .withArguments("compileKotlin", "--stacktrace", "--console=plain", "--no-build-cache")
