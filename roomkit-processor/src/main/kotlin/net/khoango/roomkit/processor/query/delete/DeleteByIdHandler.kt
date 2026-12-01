@@ -9,6 +9,7 @@ import net.khoango.roomkit.processor.common.*
 import net.khoango.roomkit.processor.dao.DaoMethodModel
 import net.khoango.roomkit.processor.dao.DaoParameterModel
 import net.khoango.roomkit.processor.entity.EntityResolver
+import net.khoango.roomkit.processor.entity.PrimaryKeyValidator
 import net.khoango.roomkit.processor.query.QueryHandler
 
 internal class DeleteByIdHandler(
@@ -45,11 +46,8 @@ internal class DeleteByIdHandler(
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_11, "requires an ordinary non-vararg parameter name.")
         }
         val parameterType = parameter.type.resolve()
-        val keyType = entity.getAllProperties()
-            .singleOrNull { it.simpleName.asString() == key.propertyName }
-            ?.type?.resolve() ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_12, "cannot resolve primary key type.")
-        if (parameterType.nullability != Nullability.NOT_NULL ||
-            parameterType.makeNotNullable() != keyType.makeNotNullable()) {
+        val keyType = PrimaryKeyValidator.resolveKeyType(entity, key.propertyName) ?: return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_12, "cannot resolve primary key type.")
+        if (!PrimaryKeyValidator.matchesParameterType(parameterType, keyType)) {
             return fail(DiagnosticCode.DELETE_BY_ID_HANDLER_13, "parameter type must match the primary key type and be non-null.")
         }
         val table = entityResolver.resolveTableName(entity)
