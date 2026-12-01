@@ -103,6 +103,8 @@ tasks.withType<Jar>().configureEach {
     }
 }
 
+val coverageReport = layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml")
+
 // Merge JUnit and fixture-daemon execution data against original classes.
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
@@ -110,6 +112,7 @@ tasks.jacocoTestReport {
     reports {
         html.required.set(true)
         xml.required.set(true)
+        xml.outputLocation.set(coverageReport)
         csv.required.set(false)
     }
     doFirst {
@@ -129,5 +132,37 @@ tasks.jacocoTestReport {
         check(instruction.getAttribute("covered").toLong() > 0) {
             "No RoomKit production instructions covered; check fixture KSP execution process"
         }
+    }
+}
+
+// Batch 14: verify the merged report, including fixture-daemon coverage.
+val strictCoverage = providers.gradleProperty("roomkit.strictCoverage").map { it.toBooleanStrict() }.orElse(false)
+tasks.register("verifyRoomKitCoverage") {
+    group = "verification"
+    description = "Checks merged compiler coverage; strict mode requires 85% branches."
+    dependsOn(tasks.jacocoTestReport)
+    inputs.file(coverageReport)
+    inputs.property("strictCoverage", strictCoverage)
+    doLast {
+        val document = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        }.newDocumentBuilder().parse(coverageReport.get().asFile)
+        val nodes = document.documentElement.childNodes
+        val counters = (0 until nodes.length).map { nodes.item(it) }
+            .filterIsInstance<org.w3c.dom.Element>().filter { it.tagName == "counter" }
+            .associateBy { it.getAttribute("type") }
+        val targets = mapOf("INSTRUCTION" to 90, "BRANCH" to (if (strictCoverage.get()) 85 else 76),
+            "LINE" to 90, "METHOD" to 95, "CLASS" to 100)
+        val failures = mutableListOf<String>()
+        targets.forEach { (metric, target) ->
+            val counter = counters.getValue(metric)
+            val covered = counter.getAttribute("covered").toLong()
+            val total = covered + counter.getAttribute("missed").toLong()
+            check(total > 0) { "Empty coverage counter: $metric" }
+            val actual = covered * 100.0 / total
+            logger.lifecycle("$metric: $actual% (required $target%)")
+            if (covered * 100 < total * target) failures.add("$metric: $actual% < $target%")
+        }
+        check(failures.isEmpty()) { failures.joinToString("; ", prefix = "Coverage gate failed: ") }
     }
 }
