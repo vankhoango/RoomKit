@@ -7,6 +7,7 @@ import net.khoango.roomkit.Count
 import net.khoango.roomkit.DeleteAll
 import net.khoango.roomkit.DeleteWhere
 import net.khoango.roomkit.DeleteById
+import net.khoango.roomkit.DeleteByIds
 import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
 import net.khoango.roomkit.SelectOne
@@ -133,4 +134,12 @@ interface JournalEntryDao {
 
     @SelectByIds
     suspend fun findByCollection(ids: Collection<Long>): List<JournalEntryEntity>
+    @DeleteByIds(entity = JournalEntryEntity::class)
+    suspend fun deleteByIds(ids: List<Long>): Int
+
+    @DeleteByIds(entity = JournalEntryEntity::class)
+    suspend fun removeEntries(ids: Set<Long>)
+
+    @DeleteByIds(entity = JournalEntryEntity::class)
+    suspend fun deleteByCollection(ids: Collection<Long>): Int
 }

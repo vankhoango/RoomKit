@@ -4,6 +4,7 @@ internal object AnnotationNames {
     const val ROOMKIT_DAO = "net.khoango.roomkit.RoomKitDao"
     const val ROOMKIT_DATABASE = "net.khoango.roomkit.RoomKitDatabase"
     const val DELETE_WHERE = "net.khoango.roomkit.DeleteWhere"
+    const val DELETE_BY_IDS = "net.khoango.roomkit.DeleteByIds"
     const val DELETE_BY_ID = "net.khoango.roomkit.DeleteById"
     const val DELETE_ALL = "net.khoango.roomkit.DeleteAll"
     const val EXISTS = "net.khoango.roomkit.Exists"
