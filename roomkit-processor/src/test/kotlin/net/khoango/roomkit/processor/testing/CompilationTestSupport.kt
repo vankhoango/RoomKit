@@ -44,6 +44,7 @@ internal class CompilationTestSupport(private val projectDir: File) {
             dependencies {
                 implementation(processorFiles)
                 implementation("androidx.room:room-common:${property("roomVersion")}")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:${property("coroutinesVersion")}")
                 ksp(processorFiles)
             }
             kotlin { jvmToolchain(17) }

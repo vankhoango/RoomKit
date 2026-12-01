@@ -20,6 +20,7 @@ import net.khoango.roomkit.processor.query.delete.DeleteWhereHandler
 import net.khoango.roomkit.processor.query.delete.DeleteByIdHandler
 import net.khoango.roomkit.processor.query.select.CountHandler
 import net.khoango.roomkit.processor.query.select.ExistsHandler
+import net.khoango.roomkit.processor.query.select.SelectOneHandler
 import net.khoango.roomkit.processor.query.select.SelectAllHandler
 import net.khoango.roomkit.processor.query.select.SelectByIdHandler
 import net.khoango.roomkit.processor.query.select.SelectWhereHandler
@@ -32,6 +33,7 @@ internal class DaoProcessor(
     private val generator = DaoGenerator(codeGenerator, logger)
     private val handlers: List<QueryHandler> = listOf(
         SelectAllHandler(logger),
+        SelectOneHandler(logger),
         SelectByIdHandler(logger),
         SelectWhereHandler(logger),
         CountHandler(logger),

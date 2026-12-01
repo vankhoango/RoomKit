@@ -9,6 +9,7 @@ import net.khoango.roomkit.DeleteWhere
 import net.khoango.roomkit.DeleteById
 import net.khoango.roomkit.Exists
 import net.khoango.roomkit.RoomKitDao
+import net.khoango.roomkit.SelectOne
 import net.khoango.roomkit.SelectAll
 import net.khoango.roomkit.SelectById
 import net.khoango.roomkit.SelectWhere
@@ -115,4 +116,12 @@ interface JournalEntryDao {
 
     @DeleteWhere(entity = JournalEntryEntity::class, property = "caption", operator = WhereOperator.LIKE)
     suspend fun deleteMatching(pattern: String)
+    @SelectOne(orderBy = "id", descending = true)
+    suspend fun findLatest(): JournalEntryEntity?
+
+    @SelectOne(property = "caption", orderBy = "id")
+    suspend fun findByCaption(caption: String): JournalEntryEntity?
+
+    @SelectOne(property = "caption", orderBy = "id", descending = true)
+    fun observeLatestByCaption(caption: String): Flow<JournalEntryEntity?>
 }

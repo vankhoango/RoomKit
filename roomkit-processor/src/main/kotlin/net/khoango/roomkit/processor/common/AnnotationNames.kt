@@ -8,6 +8,7 @@ internal object AnnotationNames {
     const val DELETE_ALL = "net.khoango.roomkit.DeleteAll"
     const val EXISTS = "net.khoango.roomkit.Exists"
     const val COUNT = "net.khoango.roomkit.Count"
+    const val SELECT_ONE = "net.khoango.roomkit.SelectOne"
     const val SELECT_ALL = "net.khoango.roomkit.SelectAll"
     const val SELECT_WHERE = "net.khoango.roomkit.SelectWhere"
     const val SELECT_BY_ID = "net.khoango.roomkit.SelectById"
