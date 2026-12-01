@@ -18,7 +18,7 @@ class GeneratedDaoTest {
     @Before
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = buildInMemorySampleDatabase(context)
+        database = buildInMemoryAppDatabase(SampleDatabase::class, context)
     }
 
     @After
@@ -28,9 +28,10 @@ class GeneratedDaoTest {
 
     @Test
     fun roomInsertAndRoomKitSelectAllWorkOnTheSameDao() = runBlocking {
-        database.journalEntries().insert(JournalEntryEntity(caption = "Phase 1"))
+        val dao: JournalEntryDao = database.journalEntryDao()
+        dao.insert(JournalEntryEntity(caption = "Phase 1"))
 
-        val entries = database.journalEntries().observeAll().first()
+        val entries = dao.observeAll().first()
 
         assertEquals(1, entries.size)
         assertEquals("Phase 1", entries.single().caption)

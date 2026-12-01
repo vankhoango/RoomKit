@@ -14,12 +14,12 @@ import org.junit.runner.RunWith
 class PhaseFourRegressionTest {
     private lateinit var database: SampleDatabase
     @Before fun open() {
-        database = buildInMemorySampleDatabase(ApplicationProvider.getApplicationContext<Context>())
+        database = buildInMemoryAppDatabase(SampleDatabase::class, ApplicationProvider.getApplicationContext<Context>())
     }
     @After fun close() { if (::database.isInitialized) database.close() }
 
     @Test fun continuousCompositeFlow() = runBlocking { withTimeout(10_000L) {
-        val dao = database.memberships()
+        val dao = database.membershipDao()
         val events = Channel<MembershipEntity?>(Channel.UNLIMITED)
         val job = launch { dao.observe(1L, "A").collect { events.send(it) } }
         try {
@@ -32,7 +32,7 @@ class PhaseFourRegressionTest {
     } }
 
     @Test fun continuousPageFlow() = runBlocking { withTimeout(10_000L) {
-        val dao = database.journalEntries()
+        val dao = database.journalEntryDao()
         dao.insert(JournalEntryEntity(id = 2L, caption = "B"))
         dao.insert(JournalEntryEntity(id = 3L, caption = "C"))
         val events = Channel<List<Long>>(Channel.UNLIMITED)
@@ -47,7 +47,7 @@ class PhaseFourRegressionTest {
     } }
 
     @Test fun combinedPageAndDeletion() = runBlocking { withTimeout(10_000L) {
-        val dao = database.journalEntries()
+        val dao = database.journalEntryDao()
         for (id in 1L..6L) dao.insert(JournalEntryEntity(id = id, caption = if (id % 2L == 0L) "Even" else "Odd", note = if (id == 2L) "keep" else null))
         assertEquals(listOf(4L, 5L), dao.regressionPage(listOf("Even"), 4L, 2, 1).map { it.id })
         assertEquals(0, dao.deleteByIds(emptyList()))

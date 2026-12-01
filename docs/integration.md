@@ -21,8 +21,8 @@ data class NoteEntity(
 For an application database named `AppDatabase`, RoomKit automatically generates these functions in its package:
 
 ```kotlin
-buildAppDatabase(context, "app.db")
-buildInMemoryAppDatabase(context)
+buildAppDatabase(AppDatabase::class, context, "app.db")
+buildInMemoryAppDatabase(AppDatabase::class, context)
 ```
 
 Both return AppDatabase. Both accept an optional builder configuration lambda. Use the persistent factory for application storage and in-memory factory for isolated tests. Reuse the persistent database instance and close test instances after use. Standard Room builder options remain available, but advanced options and migrations require separate compatibility testing.

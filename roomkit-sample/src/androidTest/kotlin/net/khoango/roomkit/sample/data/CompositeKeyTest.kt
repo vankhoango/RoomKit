@@ -20,8 +20,8 @@ class CompositeKeyTest {
     @Before
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = buildInMemorySampleDatabase(context)
-        dao = database.memberships()
+        database = buildInMemoryAppDatabase(SampleDatabase::class, context)
+        dao = database.membershipDao()
     }
 
     @After

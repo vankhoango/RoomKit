@@ -9,6 +9,6 @@ import androidx.room.RoomDatabase
     exportSchema = true,
 )
 abstract class SampleDatabase : RoomDatabase() {
-    abstract fun memberships(): MembershipDao
-    abstract fun journalEntries(): JournalEntryDao
+    abstract fun membershipDao(): MembershipDao
+    abstract fun journalEntryDao(): JournalEntryDao
 }

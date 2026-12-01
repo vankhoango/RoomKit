@@ -208,17 +208,17 @@ interface JournalEntryDao {
 
 @RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun journalEntries(): JournalEntryDao
+    abstract fun journalEntryDao(): JournalEntryDao
 }
 ```
 
-RoomKit automatically generates `buildAppDatabase(context, name)` and `buildInMemoryAppDatabase(context)` in the package of `AppDatabase`. Both return `AppDatabase` and accept an optional Room builder configuration lambda. No manual factory implementation is needed.
+RoomKit automatically generates `buildAppDatabase(AppDatabase::class, context, name)` and `buildInMemoryAppDatabase(AppDatabase::class, context)` in the package of `AppDatabase`. Both return `AppDatabase` and accept an optional Room builder configuration lambda. No manual factory implementation is needed.
 
 In a suspend function, with the generated factory in scope:
 
 ```kotlin
-val database = buildAppDatabase(context, "app.db")
-val dao = database.journalEntries()
+val database = buildAppDatabase(AppDatabase::class, context, "app.db")
+val dao = database.journalEntryDao()
 val id = dao.insert(JournalEntryEntity(caption = "Hello RoomKit"))
 val deleted = dao.deleteById(id)
 ```

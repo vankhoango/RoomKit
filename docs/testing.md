@@ -37,4 +37,4 @@ Read the first processor diagnostic before fixing cascading unresolved reference
 
 ## Testing practices
 
-In the actual sample module, use `buildInMemorySampleDatabase` for isolated tests (or `buildInMemoryAppDatabase` for the application example), close it in teardown, seed deterministic records, and assert affected counts plus remaining data. For reactive tests synchronize on the initial emission before writing; use timeouts rather than arbitrary sleeps. Persistent migration, minified release and compile-failure testing need additional coverage.
+In the actual sample module, use `buildInMemoryAppDatabase(SampleDatabase::class, context)` for isolated tests, close it in teardown, seed deterministic records, and assert affected counts plus remaining data. For reactive tests synchronize on the initial emission before writing; use timeouts rather than arbitrary sleeps. Persistent migration, minified release and compile-failure testing need additional coverage.

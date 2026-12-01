@@ -24,8 +24,8 @@ class ExistsTest {
     @Before
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = buildInMemorySampleDatabase(context)
-        dao = database.journalEntries()
+        database = buildInMemoryAppDatabase(SampleDatabase::class, context)
+        dao = database.journalEntryDao()
     }
 
     @After
