@@ -1,8 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
 }
+
 
 android {
     namespace = "net.khoango.roomkit.sample"
@@ -14,20 +14,32 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner =
+            "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+
+            proguardFiles(
+                getDefaultProguardFile(
+                    "proguard-android-optimize.txt"
+                ),
+                "proguard-rules.pro"
+            )
         }
     }
 
-    // Local smoke testing only; never use the debug key for distribution.
-    if (providers.gradleProperty("roomkit.localReleaseSmoke").orNull == "true") {
-        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("debug")
+    // Local smoke testing only.
+    // Never use the debug key for distribution.
+    if (
+        providers.gradleProperty("roomkit.localReleaseSmoke")
+            .orNull == "true"
+    ) {
+        buildTypes.getByName("release").signingConfig =
+            signingConfigs.getByName("debug")
     }
 
     compileOptions {
@@ -37,7 +49,11 @@ android {
 }
 
 kotlin {
-    jvmToolchain(17)
+    compilerOptions {
+        jvmTarget.set(
+            org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        )
+    }
 }
 
 ksp {

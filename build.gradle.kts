@@ -1,6 +1,6 @@
+
 plugins {
     alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.ksp) apply false
 }
@@ -9,7 +9,12 @@ plugins {
 val roomkitGroup = providers.gradleProperty("roomkit.group").get()
 val roomkitVersion = providers.gradleProperty("roomkit.version").get()
 
-configure(listOf(project(":roomkit-runtime"), project(":roomkit-compiler"))) {
+configure(
+    listOf(
+        project(":roomkit-runtime"),
+        project(":roomkit-compiler")
+    )
+) {
     group = roomkitGroup
     version = roomkitVersion
 }
