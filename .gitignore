@@ -20,6 +20,9 @@ local.properties
 *.pfx
 *.asc
 *.gpg
+*.pgp
+*.kbx
+*.rev
 
 # Local environment
 .env
@@ -29,20 +32,6 @@ local.properties
 # Operating system
 .DS_Store
 Thumbs.db
-
-* text=auto
-
-gradlew text eol=lf
-*.sh text eol=lf
-*.ps1 text eol=lf
-*.yml text eol=lf
-*.yaml text eol=lf
-Dockerfile* text eol=lf
-
-*.bat text eol=crlf
-*.jar binary
-*.png binary
-*.jpg binary
 
 # Docker CI generated artifacts
 /artifacts/
