@@ -33,7 +33,7 @@ jobs:
       # --------------------------------------------
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # --------------------------------------------
       # Docker environment
@@ -80,7 +80,7 @@ jobs:
 
       - name: Upload compiler reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: compiler-reports
           path: artifacts/compiler/
@@ -93,7 +93,7 @@ jobs:
 
       - name: Upload Android build outputs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: android-build-outputs
           path: artifacts/android/
