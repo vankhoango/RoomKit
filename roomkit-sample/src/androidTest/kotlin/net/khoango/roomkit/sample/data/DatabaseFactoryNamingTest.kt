@@ -27,7 +27,7 @@ class DatabaseFactoryNamingTest {
             database.close()
         }
     }
-    @Test fun bundledDriverExecutesQueries() = runBlocking {
+    @Test fun defaultDriverExecutesQueries() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = buildInMemoryAppDatabase(SampleDatabase::class, context)
         try {
@@ -40,7 +40,7 @@ class DatabaseFactoryNamingTest {
         }
     }
 
-    @Test fun customDriverOverridesDefault() = runBlocking {
+    @Test fun explicitDriverExecutesQueries() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = buildInMemoryAppDatabase(SampleDatabase::class, context) {
             setDriver(AndroidSQLiteDriver())

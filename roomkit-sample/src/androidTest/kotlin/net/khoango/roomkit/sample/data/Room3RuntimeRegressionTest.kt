@@ -62,7 +62,7 @@ class Room3RuntimeRegressionTest {
         } finally { db.close() }
     }
 
-    @Test fun bundledDriverCombinedQueries() = runBlocking {
+    @Test fun defaultDriverCombinedQueries() = runBlocking {
         verifyCombinedQueries(false)
     }
 
