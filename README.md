@@ -1,5 +1,7 @@
 # RoomKit
 
+[![RoomKit CI](https://github.com/vankhoango/RoomKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vankhoango/RoomKit/actions/workflows/ci.yml)
+
 **Utility annotations for Android Room**
 
 ## SelectAll — Room vs. RoomKit
@@ -24,7 +26,25 @@ Same DAO method. No handwritten SQL. RoomKit resolves the table from the entity 
 
 RoomKit is a Kotlin compile-time extension for AndroidX Room that simplifies common SELECT and DELETE queries. Keep Room's database engine, SQL verification, transactions and observable queries while reducing handwritten SQL in routine DAO methods.
 
-> Development preview: Phase 3.7 feature baseline. All builds and tests through this phase were reported passing by the project maintainer. Phase 3.8 hardening is pending.
+> RoomKit 1.0.0 is in preparation and supports Room 3 only. Maven Central publication is pending.
+
+## Installation
+
+With the KSP plugin applied to your Android module and `google()` and `mavenCentral()` configured, add these dependencies to your module's `build.gradle.kts`:
+
+```kotlin
+dependencies {
+    // Room 3
+    implementation("androidx.room3:room3-runtime:3.0.3")
+    ksp("androidx.room3:room3-compiler:3.0.3")
+
+    // RoomKit
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
+}
+```
+
+> This configuration targets the upcoming RoomKit 1.0.0 release. Maven Central publication and bundled SQLite transitive dependency support are pending.
 
 ## Room vs. RoomKit
 
@@ -43,7 +63,7 @@ Room already supports compile-time SQL checking and Flow. RoomKit adds a conveni
 
 ## Query and delete examples
 
-All examples use `JournalEntryEntity`, mapped to `journal_entries`, with a `Long` primary key named `id` and a `String` property named `caption`. Room snippets use `androidx.room.Query`; RoomKit snippets use annotations from `net.khoango.roomkit`.
+All examples use `JournalEntryEntity`, mapped to `journal_entries`, with a `Long` primary key named `id` and a `String` property named `caption`. Room snippets use `androidx.room3.Query`; RoomKit snippets use annotations from `net.khoango.roomkit`.
 
 ### SelectAll: sorting and limit
 
@@ -178,13 +198,13 @@ suspend fun deleteById(id: Long): Int
 
 ## Quick start
 
-Use the local `roomkit-runtime` and `roomkit-compiler` modules with Room's own KSP compiler. See [installation](docs/installation.md) for configuration.
+After adding the dependencies above, declare your entity, DAO and database.
 
 ```kotlin
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-import androidx.room.Insert
-import androidx.room.RoomDatabase
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.Insert
+import androidx.room3.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.*
 
@@ -208,7 +228,7 @@ interface JournalEntryDao {
 
 @RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun journalEntryDao(): JournalEntryDao
+    abstract fun journalEntries(): JournalEntryDao
 }
 ```
 
@@ -217,8 +237,8 @@ RoomKit automatically generates `buildAppDatabase(AppDatabase::class, context, n
 In a suspend function, with the generated factory in scope:
 
 ```kotlin
-val database = buildAppDatabase(AppDatabase::class, context, "app.db")
-val dao = database.journalEntryDao()
+val database = buildAppDatabase(AppDatabase::class, context.applicationContext, "app.db")
+val dao = database.journalEntries()
 val id = dao.insert(JournalEntryEntity(caption = "Hello RoomKit"))
 val deleted = dao.deleteById(id)
 ```
@@ -227,12 +247,11 @@ The public database and DAO types remain your original declarations.
 
 ## Documentation
 
-- [Installation and configuration](docs/installation.md)
+- [Installation](docs/installation.md)
 - [Query API reference](docs/query.md)
 - [Delete API reference](docs/delete.md)
 - [Entities, databases and Room interoperability](docs/integration.md)
 - [Architecture and generated code](docs/architecture.md)
-- [Testing and troubleshooting](docs/testing.md)
 - [Limitations and roadmap](docs/limitations.md)
 
 ## License
