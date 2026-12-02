@@ -1,3 +1,11 @@
-# SQLite driver preparation (Room 2.8.5)
+# SQLite Driver Configuration
 
-Generated persistent and in-memory factories install BundledSQLiteDriver before the caller's configure lambda. Consumers of generated factories must add androidx.sqlite:sqlite-bundled (sample uses 2.6.2). The caller can override with setDriver(AndroidSQLiteDriver()). No schema change is intended. Existing persistent files and legacy SupportSQLite configuration are not validated by this step. Room 3 migration is separate.
+RoomKit delegates default SQLite driver selection to AndroidX Room.
+
+Generated persistent and in-memory database factories do not install a specific SQLite driver or introduce additional SQLite dependencies.
+
+Applications can use Room's default driver behavior without additional configuration.
+
+Developers can explicitly configure their preferred SQLite driver through the database builder configuration callback, following standard Room configuration practices.
+
+RoomKit preserves Room's database configuration, schema export and migration behavior.
