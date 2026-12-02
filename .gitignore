@@ -1,9 +1,48 @@
-*.iml
+# Gradle
 .gradle/
-.idea/
-local.properties
-.DS_Store
-/build/
 **/build/
-.cxx/
+
+# Android
+local.properties
 .externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+
+# Signing keys
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.asc
+*.gpg
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+* text=auto
+
+gradlew text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile* text eol=lf
+
+*.bat text eol=crlf
+*.jar binary
+*.png binary
+*.jpg binary
+
+# Docker CI generated artifacts
+/artifacts/

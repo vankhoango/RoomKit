@@ -1,0 +1,203 @@
+
+name: roomkit-ci
+
+# --------------------------------------------------
+# Shared Android SDK configuration
+# --------------------------------------------------
+
+x-sdk-args: &sdk-args
+  ANDROID_CMDLINE_TOOLS_VERSION: "15859902"
+  ANDROID_SDK_CHANNEL: "3"
+
+# --------------------------------------------------
+# Shared CI configuration
+# --------------------------------------------------
+
+x-ci-common: &ci-common
+  image: roomkit-ci:local
+
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.ci
+    target: ci
+
+    args:
+      <<: *sdk-args
+      ANDROID_PLATFORM_PACKAGE: "platforms;android-37.0"
+      ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
+
+  working_dir: /workspace
+
+  volumes:
+    - .:/source:ro
+    - ./artifacts:/artifacts
+    - gradle-cache:/root/.gradle
+
+  entrypoint:
+    - bash
+    - -c
+    - |
+      sed 's/\r$$//' /source/docker/prepare-workspace.sh \
+        > /tmp/prepare-workspace.sh
+      exec bash /tmp/prepare-workspace.sh "$$@"
+    - --
+
+services:
+
+  # ------------------------------------------------
+  # Complete RoomKit CI pipeline
+  # ------------------------------------------------
+
+  ci:
+    <<: *ci-common
+
+    environment:
+      CI_JOB: ci
+
+    command:
+      - bash
+      - -e
+      - -c
+      - |
+        echo "========================================"
+        echo "RoomKit CI: Maven publication"
+        echo "========================================"
+
+        pwsh -NoProfile -File ./scripts/verify-local-maven.ps1
+
+        echo "========================================"
+        echo "RoomKit CI: Compiler validation"
+        echo "========================================"
+
+        bash gradlew \
+          :roomkit-runtime:build \
+          :roomkit-compiler:build \
+          :roomkit-compiler:verifyRoomKitCoverage \
+          --no-build-cache \
+          --console=plain
+
+        echo "========================================"
+        echo "RoomKit CI: Android validation"
+        echo "========================================"
+
+        bash gradlew \
+          :roomkit-sample:verifyRoomKitRoom3Generation \
+          :roomkit-sample:assembleDebugAndroidTest \
+          :roomkit-sample:assembleRelease \
+          -Proomkit.localReleaseSmoke=true \
+          --no-build-cache \
+          --console=plain
+
+        echo "========================================"
+        echo "RoomKit CI: APK verification"
+        echo "========================================"
+
+        APK=$$(find roomkit-sample/build/outputs/apk/release \
+          -name '*.apk' -print -quit)
+
+        test -n "$$APK"
+
+        "$$ANDROID_HOME/build-tools/37.0.0/aapt" \
+          dump badging "$$APK" > /tmp/apk-badging.txt
+
+        grep -F "sdkVersion:'23'" /tmp/apk-badging.txt
+        grep -F "targetSdkVersion:'37'" /tmp/apk-badging.txt
+
+        echo "========================================"
+        echo "ROOMKIT CI VALIDATION PASSED"
+        echo "========================================"
+
+  # ------------------------------------------------
+  # Android SDK package inspector
+  # ------------------------------------------------
+
+  sdk-inspector:
+    image: roomkit-sdk-inspector:local
+
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.ci
+      target: sdk-inspector
+
+      args:
+        <<: *sdk-args
+
+    command:
+      - sdkmanager
+      - "--list"
+      - "--channel=3"
+
+  # ------------------------------------------------
+  # Interactive Linux environment
+  # ------------------------------------------------
+
+  shell:
+    <<: *ci-common
+
+    stdin_open: true
+    tty: true
+
+    command:
+      - bash
+
+  # ------------------------------------------------
+  # Compiler tests and coverage verification
+  # ------------------------------------------------
+
+  compiler:
+    <<: *ci-common
+
+    environment:
+      CI_JOB: compiler
+
+    command:
+      - bash
+      - gradlew
+      - ":roomkit-runtime:build"
+      - ":roomkit-compiler:build"
+      - ":roomkit-compiler:verifyRoomKitCoverage"
+      - "--no-build-cache"
+      - "--console=plain"
+
+  # ------------------------------------------------
+  # Android compilation and release validation
+  # ------------------------------------------------
+
+  android:
+    <<: *ci-common
+
+    environment:
+      CI_JOB: android
+
+    command:
+      - bash
+      - gradlew
+      - ":roomkit-sample:verifyRoomKitRoom3Generation"
+      - ":roomkit-sample:assembleDebugAndroidTest"
+      - ":roomkit-sample:assembleRelease"
+      - "-Proomkit.localReleaseSmoke=true"
+      - "--no-build-cache"
+      - "--console=plain"
+
+  # ------------------------------------------------
+  # Local Maven publication verification
+  # ------------------------------------------------
+
+  publication:
+    <<: *ci-common
+
+    environment:
+      CI_JOB: publication
+
+    command:
+      - pwsh
+      - "-NoProfile"
+      - "-File"
+      - "./scripts/verify-local-maven.ps1"
+
+# --------------------------------------------------
+# Persistent Gradle dependency cache
+# --------------------------------------------------
+
+volumes:
+  gradle-cache:
