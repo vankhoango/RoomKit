@@ -63,6 +63,18 @@ jobs:
         run: docker compose run --rm -T ci
 
       # --------------------------------------------
+      # Normalize Docker artifact permissions
+      # --------------------------------------------
+
+      - name: Normalize artifact permissions
+        if: always()
+        run: |
+          if [ -d artifacts ]; then
+            sudo chown -R "$(id -u):$(id -g)" artifacts
+            sudo chmod -R u+rwX artifacts
+          fi
+
+      # --------------------------------------------
       # Export compiler reports
       # --------------------------------------------
 
