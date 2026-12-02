@@ -1,0 +1,79 @@
+name: RoomKit CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roomkit-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compiler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and verify compiler coverage
+        run: >
+          bash gradlew
+          :roomkit-runtime:build
+          :roomkit-compiler:build
+          :roomkit-compiler:verifyRoomKitCoverage
+          --no-build-cache
+          --console=plain
+
+      - name: Upload compiler reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiler-reports
+          path: roomkit-compiler/build/reports/
+          if-no-files-found: warn
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+
+      - name: Build sample and instrumentation APKs
+        run: >
+          bash gradlew
+          :roomkit-sample:verifyRoomKitRoom3Generation
+          :roomkit-sample:assembleDebugAndroidTest
+          :roomkit-sample:assembleRelease
+          --console=plain

@@ -1,0 +1,128 @@
+
+# ==================================================
+# Stage 1: Common SDK environment
+# ==================================================
+
+FROM ubuntu:24.04 AS sdk-base
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# --------------------------------------------------
+# Java and essential build tools
+# --------------------------------------------------
+
+RUN apt-get update && apt-get install -y \
+    openjdk-17-jdk \
+    curl \
+    wget \
+    git \
+    unzip \
+    zip \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# --------------------------------------------------
+# PowerShell Core
+# --------------------------------------------------
+
+RUN wget -q \
+    https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
+    -O /tmp/packages-microsoft-prod.deb \
+    && dpkg -i /tmp/packages-microsoft-prod.deb \
+    && rm /tmp/packages-microsoft-prod.deb \
+    && apt-get update \
+    && apt-get install -y powershell \
+    && rm -rf /var/lib/apt/lists/*
+
+# --------------------------------------------------
+# Android SDK configuration
+# --------------------------------------------------
+
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+
+ARG ANDROID_CMDLINE_TOOLS_VERSION=15859902
+ARG ANDROID_SDK_CHANNEL=3
+
+ENV PATH="${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
+
+# --------------------------------------------------
+# Android command-line tools
+# --------------------------------------------------
+
+RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+    && wget -q \
+    "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip" \
+    -O /tmp/android-tools.zip \
+    && unzip -q /tmp/android-tools.zip \
+    -d "${ANDROID_HOME}/cmdline-tools" \
+    && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" \
+    "${ANDROID_HOME}/cmdline-tools/latest" \
+    && rm /tmp/android-tools.zip
+
+# --------------------------------------------------
+# Accept Android SDK licenses
+# --------------------------------------------------
+
+RUN yes | sdkmanager \
+    --channel="${ANDROID_SDK_CHANNEL}" \
+    --licenses > /dev/null
+
+# ==================================================
+# Stage 2: SDK inspector
+# ==================================================
+
+FROM sdk-base AS sdk-inspector
+
+CMD ["sdkmanager", "--list", "--channel=3"]
+
+# ==================================================
+# Stage 3: RoomKit CI environment
+# ==================================================
+
+FROM sdk-base AS ci
+
+# --------------------------------------------------
+# Android SDK package configuration
+# --------------------------------------------------
+
+ARG ANDROID_PLATFORM_PACKAGE="platforms;android-37.0"
+ARG ANDROID_BUILD_TOOLS_VERSION=37.0.0
+
+# --------------------------------------------------
+# Install Android SDK packages
+# --------------------------------------------------
+
+RUN sdkmanager --channel="${ANDROID_SDK_CHANNEL}" \
+    "platform-tools" \
+    "${ANDROID_PLATFORM_PACKAGE}" \
+    "build-tools;${ANDROID_BUILD_TOOLS_VERSION}"
+
+# --------------------------------------------------
+# Retain earlier build tools for AGP compatibility
+# --------------------------------------------------
+
+RUN sdkmanager \
+    "build-tools;35.0.0" \
+    "build-tools;36.0.0"
+
+# --------------------------------------------------
+# Verify Android SDK installation
+# --------------------------------------------------
+
+RUN PLATFORM_DIRECTORY="${ANDROID_PLATFORM_PACKAGE#*;}" \
+    && test -f \
+    "${ANDROID_HOME}/platforms/${PLATFORM_DIRECTORY}/android.jar" \
+    && test -x \
+    "${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/aapt"
+
+# --------------------------------------------------
+# Gradle configuration
+# --------------------------------------------------
+
+ENV GRADLE_USER_HOME=/root/.gradle
+ENV CI=true
+
+WORKDIR /workspace
+
+CMD ["bash"]
