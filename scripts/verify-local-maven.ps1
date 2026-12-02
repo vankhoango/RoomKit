@@ -146,6 +146,14 @@ foreach ($artifact in @('roomkit-runtime', 'roomkit-compiler')) {
             Where-Object { $_ }
     )
 
+    # RoomKit must not impose a SQLite implementation on consumers.
+    foreach ($d in $deps) {
+        Assert-Valid ($d.groupId -ne 'androidx.sqlite') "Unexpected SQLite POM dependency: $($d.artifactId)"
+    }
+    foreach ($d in $md) {
+        Assert-Valid ($d.group -ne 'androidx.sqlite') "Unexpected SQLite module dependency: $($d.module)"
+    }
+
     # Reject unwanted dependencies and obsolete module names.
     foreach ($d in $deps) {
         Assert-Valid `

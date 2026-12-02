@@ -20,9 +20,9 @@ DaoProcessor coordinates rounds and handler registration. Select handlers live u
 Illustrative generated source:
 
 ```kotlin
-@androidx.room.Dao
+@androidx.room3.Dao
 interface JournalEntryDao_RoomKit : JournalEntryDao {
-    @androidx.room.Query("DELETE FROM `journal_entries` WHERE `id` = :id")
+    @androidx.room3.Query("DELETE FROM `journal_entries` WHERE `id` = :id")
     override suspend fun deleteById(id: Long): Int
 }
 ```

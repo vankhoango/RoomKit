@@ -29,7 +29,7 @@ Both return AppDatabase. Both accept an optional builder configuration lambda. U
 
 ## Native Room methods
 
-Keep imports from androidx.room for Insert, Update, Delete, Query and Transaction. RoomKit does not redefine these. For example:
+Keep imports from androidx.room3 for Insert, Update, Delete, Query and Transaction. RoomKit does not redefine these. For example:
 
 ```kotlin
 @RoomKitDao

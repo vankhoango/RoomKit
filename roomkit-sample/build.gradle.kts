@@ -69,7 +69,6 @@ dependencies {
     implementation(libs.activity.ktx)
 
     implementation(libs.room.runtime)
-    implementation(libs.sqlite.bundled)
     ksp(libs.room.compiler)
 
     implementation(libs.coroutines.android)
@@ -123,12 +122,11 @@ tasks.register("verifyRoomKitRoom3Generation") {
             requireText(factory, text)
         }
         val source = sources.getValue(factory)
-        val driver = "setDriver(BundledSQLiteDriver())"
         val callback = "configure.invoke(publicBuilder)"
-        check(source.indexOf(driver) >= 0 && source.indexOf(callback) > source.indexOf(driver)) {
-            "Default driver must be installed before developer configuration"
+        check(!source.contains("androidx.sqlite") && !source.contains("setDriver(")) {
+            "RoomKit must delegate driver selection to Room"
         }
-        check(source.split(driver).size == 2) { "Expected one shared default driver configuration" }
+        check(source.split(callback).size == 2) { "Expected one shared developer configuration callback" }
         check(source.split(".roomKitConfigureSampleDatabase(configure).build()").size == 3) {
             "Both factories must build through the shared configuration"
         }

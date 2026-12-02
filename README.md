@@ -24,7 +24,25 @@ Same DAO method. No handwritten SQL. RoomKit resolves the table from the entity 
 
 RoomKit is a Kotlin compile-time extension for AndroidX Room that simplifies common SELECT and DELETE queries. Keep Room's database engine, SQL verification, transactions and observable queries while reducing handwritten SQL in routine DAO methods.
 
-> Development preview: Phase 3.7 feature baseline. All builds and tests through this phase were reported passing by the project maintainer. Phase 3.8 hardening is pending.
+> Development preview: 1.0.0-SNAPSHOT.
+
+## Installation
+
+The following coordinates target the planned 1.0.0 release; they are not a claim that it has been published. Apply KSP in your Android module and use Google Maven and Maven Central repositories.
+
+```kotlin
+dependencies {
+    // Room 3
+    implementation("androidx.room3:room3-runtime:3.0.3")
+    ksp("androidx.room3:room3-compiler:3.0.3")
+
+    // RoomKit
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
+}
+```
+
+RoomKit does not select a SQLite driver or require a separate SQLite dependency. Room handles its default driver; applications can explicitly configure another driver if needed. Both KSP processors are required.
 
 ## Room vs. RoomKit
 
@@ -43,7 +61,7 @@ Room already supports compile-time SQL checking and Flow. RoomKit adds a conveni
 
 ## Query and delete examples
 
-All examples use `JournalEntryEntity`, mapped to `journal_entries`, with a `Long` primary key named `id` and a `String` property named `caption`. Room snippets use `androidx.room.Query`; RoomKit snippets use annotations from `net.khoango.roomkit`.
+All examples use `JournalEntryEntity`, mapped to `journal_entries`, with a `Long` primary key named `id` and a `String` property named `caption`. Room snippets use `androidx.room3.Query`; RoomKit snippets use annotations from `net.khoango.roomkit`.
 
 ### SelectAll: sorting and limit
 
@@ -181,10 +199,10 @@ suspend fun deleteById(id: Long): Int
 Use the local `roomkit-runtime` and `roomkit-compiler` modules with Room's own KSP compiler. See [installation](docs/installation.md) for configuration.
 
 ```kotlin
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-import androidx.room.Insert
-import androidx.room.RoomDatabase
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.Insert
+import androidx.room3.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.*
 
