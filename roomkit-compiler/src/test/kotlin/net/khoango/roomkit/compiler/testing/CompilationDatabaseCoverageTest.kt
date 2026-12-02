@@ -31,17 +31,11 @@ class CompilationDatabaseCoverageTest {
             package android.content
             class Context
         """,
-        "Driver.kt" to """
-            package androidx.sqlite.driver.bundled
-            class BundledSQLiteDriver
-        """,
         "RoomRuntime.kt" to """
             package androidx.room3
             import android.content.Context
-            import androidx.sqlite.driver.bundled.BundledSQLiteDriver
             abstract class RoomDatabase {
                 class Builder<T : RoomDatabase> {
-                    fun setDriver(driver: BundledSQLiteDriver): Builder<T> = this
                     fun build(): T = error("Compile-only fixture")
                 }
             }
@@ -82,9 +76,10 @@ class CompilationDatabaseCoverageTest {
         assertFalse(db, db.contains("concrete"))
         val factory = generated(dir, "AppDb_RoomKitFactory")
         listOf("fun buildAppDb(", "fun buildInMemoryAppDb(", "fun buildAppDatabase(", "fun buildInMemoryAppDatabase(", "Room.databaseBuilder(", "Room.inMemoryDatabaseBuilder(", "AppDb_RoomKit::class.java", "RoomDatabase.Builder<fixture.AppDb>", "KClass<fixture.AppDb>", "roomKitBuildAppDb", "roomKitBuildInMemoryAppDb", "return buildAppDb(context, name, configure)", "return buildInMemoryAppDb(context, configure)").forEach { assertTrue(factory, factory.contains(it)) }
-        val driver = factory.indexOf("setDriver(BundledSQLiteDriver())")
-        assertTrue(factory, driver >= 0 && factory.indexOf("configure.invoke(publicBuilder)") > driver)
-        assertEquals(1, Regex("setDriver\\(BundledSQLiteDriver\\(\\)\\)").findAll(factory).count())
+        assertFalse(factory, factory.contains("androidx.sqlite"))
+        assertFalse(factory, factory.contains("setDriver("))
+        assertEquals(1, factory.split("configure.invoke(publicBuilder)").size - 1)
+        assertEquals(2, factory.split(".roomKitConfigureAppDb(configure).build()").size - 1)
     }
 
     @Test fun generatesTwoDatabasesWithDistinctFactoryJvmNames() {

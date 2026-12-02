@@ -25,7 +25,6 @@ internal class DatabaseFactoryGenerator(
             appendLine("import android.content.Context")
             appendLine("import androidx.room3.Room")
             appendLine("import androidx.room3.RoomDatabase")
-            appendLine("import androidx.sqlite.driver.bundled.BundledSQLiteDriver")
             appendLine()
 
             // Keep the actual generated builder type for construction. The public
@@ -33,7 +32,6 @@ internal class DatabaseFactoryGenerator(
             appendLine("private fun RoomDatabase.Builder<${model.generatedName}>.roomKitConfigure${model.simpleName}(")
             appendLine("    configure: RoomDatabase.Builder<${model.qualifiedName}>.() -> Unit,")
             appendLine("): RoomDatabase.Builder<${model.generatedName}> {")
-            appendLine("    setDriver(BundledSQLiteDriver())")
             appendLine("    @Suppress(\"UNCHECKED_CAST\")")
             appendLine("    val publicBuilder = this as RoomDatabase.Builder<${model.qualifiedName}>")
             appendLine("    configure.invoke(publicBuilder)")

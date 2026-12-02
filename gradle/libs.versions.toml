@@ -1,16 +1,16 @@
 [versions]
 agp = "9.1.1"
-kotlin = "2.3.21"
+
+kotlin = "2.4.21"
 ksp = "2.3.14"
 room = "3.0.3"
-sqlite = "2.6.2"
 coroutines = "1.11.0"
-androidx-core = "1.17.0"
-appcompat = "1.7.1"
-activity = "1.11.0"
-androidx-test-runner = "1.6.2"
-androidx-test-core = "1.6.1"
-androidx-test-ext = "1.2.1"
+androidx-core = "1.19.1"
+appcompat = "1.8.0"
+activity = "1.13.0"
+androidx-test-runner = "1.7.0"
+androidx-test-core = "1.7.0"
+androidx-test-ext = "1.3.0"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -18,7 +18,6 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 
 [libraries]
-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 ksp-api = { module = "com.google.devtools.ksp:symbol-processing-api", version.ref = "ksp" }
