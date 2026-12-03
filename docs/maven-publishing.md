@@ -1,31 +1,9 @@
-# Maven publishing (Phase 6.2)
+# Maintainer release procedure
 
-Both JVM modules publish the Java component with group `net.khoango.roomkit` and version `1.0.0-SNAPSHOT` from Phase 6.1. The sample is not published.
+The runtime and compiler are published together under `net.khoango.roomkit`. The sample is not published. Main remains a snapshot; release versions are supplied by the tag workflow.
 
-| Internal Gradle module | Published artifact ID |
-|---|---|
-| `roomkit-runtime` | `roomkit-runtime` |
-| `roomkit-compiler` | `roomkit-compiler` |
+Before tagging, confirm the release commit is on main, documentation matches the release version, signing key recovery backups exist, and the existing protected signing dry run succeeds. Keep signing secrets in `release-signing` and Central credentials in `maven-central`. Never put credentials in the repository.
 
-Internal project paths remain unchanged. Gradle maps the project dependency to the target publication coordinates. Verify both the compiler POM and Gradle module metadata reference `net.khoango.roomkit:roomkit-runtime:1.0.0-SNAPSHOT`, not `roomkit-runtime`.
+Use an explicit release tag such as `v1.0.0-rc01` or `v1.0.0` only when ready to upload. The existing RoomKit Release workflow validates eligibility, runs quality gates, signs and validates the bundle, and uploads to Central Portal in USER_MANAGED mode. Approve protected jobs as configured. Inspect the deployment in Central Portal and manually publish only after validation. Do not retry an ambiguous upload before checking the portal. Do not reuse or move a released tag.
 
-Future consumer dependencies (not yet publicly available):
-
-```kotlin
-implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
-ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
-```
-
-If the original Phase 6.2 was already published locally, run `clean` before republishing to remove stale artifact directories from the isolated build repository.
-
-From the project root on Windows:
-
-```powershell
-.\gradlew.bat :roomkit-runtime:publishMavenJavaPublicationToRoomkitLocalRepository :roomkit-compiler:publishMavenJavaPublicationToRoomkitLocalRepository --console=plain
-```
-
-The repository is `build/roomkit-repository`. Snapshot filenames may include timestamps. Inspect each artifact directory and POM. The processor POM should contain the `roomkit-runtime` dependency at the same version and the KSP API dependency. Test dependencies must not appear in published metadata. The binary JAR must retain the KSP provider service registration.
-
-For Maven Local, run `:roomkit-runtime:publishToMavenLocal :roomkit-compiler:publishToMavenLocal`. No remote repository is configured.
-
-The standard Javadoc JAR task is enabled; Kotlin-only modules may have no generated Javadoc content. Kotlin API documentation, verified project URL, SCM, developer identity, signing and Central deployment are deferred. This is not a Central-ready publication yet.
+After publication, verify both artifacts from an independent consumer using Maven Central, record the release in CHANGELOG and update installation availability statements. No publication is performed by documentation changes alone.

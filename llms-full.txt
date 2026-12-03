@@ -1,0 +1,540 @@
+# RoomKit — complete AI reference
+
+Source baseline: uploaded project snapshot; planned 1.0.0, not a publication claim.
+
+---
+
+# Installation
+
+[README](../README.md)
+
+Use an Android project with Room 3 and KSP configured, with Google Maven and Maven Central repositories available. Both Room and RoomKit processors are required. Use the same version for both RoomKit artifacts.
+
+The planned stable release coordinates are below; before publication use a locally built artifact or an actually published release candidate instead.
+
+```kotlin
+dependencies {
+    // Room 3
+    implementation("androidx.room3:room3-runtime:3.0.3")
+    ksp("androidx.room3:room3-compiler:3.0.3")
+
+    // RoomKit
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
+}
+```
+
+The repository uses AGP 9.1.1, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.3.1, JVM 17 and Room 3.0.3. The sample targets Android API 37 and supports minSdk 23. These are the project baseline, not a universal compatibility matrix.
+
+RoomKit uses `androidx.room3` for native Room APIs and `net.khoango.roomkit` for its annotations. No separate SQLite driver is required by RoomKit. Keep your existing Room configuration, including schema export and migrations where applicable.
+
+Next: [integration](integration.md).
+
+---
+
+# Integration
+
+[README](../README.md)
+
+## Minimal database
+
+```kotlin
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.Insert
+import androidx.room3.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+import net.khoango.roomkit.*
+
+@Entity(tableName = "journal_entries")
+data class JournalEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val caption: String,
+    val note: String? = null,
+)
+
+@RoomKitDao
+interface JournalEntryDao {
+    @Insert
+    suspend fun insert(entry: JournalEntryEntity): Long
+
+    @SelectAll
+    fun observeAll(): Flow<List<JournalEntryEntity>>
+
+    @SelectById
+    suspend fun findById(id: Long): JournalEntryEntity?
+}
+
+@RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun journalEntryDao(): JournalEntryDao
+}
+```
+
+Build the project, then use the generated factory from the database package:
+
+```kotlin
+val database = buildAppDatabase(AppDatabase::class, context, "app.db")
+val dao = database.journalEntryDao()
+```
+
+Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
+
+## Entity mapping
+
+Use Room entities and persisted Kotlin property names in RoomKit conditions and sorting. For `@ColumnInfo(name = "body_text") val content: String`, use `content`, not `body_text`. Composite keys declared in `Entity.primaryKeys` follow the declared column order.
+
+## Database factories
+
+`@RoomKitDatabase(entities, version, exportSchema = true)` marks an abstract RoomDatabase subclass. Expose original DAO interfaces via abstract parameterless accessors. Do not combine it with native `@Database` on the same class. Use `@RoomKitDao` on interfaces rather than native `@Dao` for RoomKit methods.
+
+```kotlin
+val testDatabase = buildInMemoryAppDatabase(AppDatabase::class, context)
+```
+
+Both factories accept an optional trailing Room builder configuration lambda. Configure migrations or a custom driver there if your app needs them. RoomKit leaves default driver selection to Room. Close test databases after use. Do not reference generated implementation types.
+
+## Native Room interoperability
+
+Keep native `@Insert`, `@Update`, `@Upsert`, `@Delete`, `@Query` and `@Transaction` from `androidx.room3` where appropriate. Do not combine a RoomKit query annotation with another query annotation on the same method. Use native queries for joins, projections and custom SQL. Validate migrations on real existing schemas before switching a shipped database to RoomKit.
+
+---
+
+# Query reference
+
+[README](../README.md)
+
+Examples use the JournalEntryEntity from the README. All RoomKit annotations are in `net.khoango.roomkit`.
+
+| Annotation | One-shot result (suspend) | Observable result (non-suspend) |
+|---|---|---|
+| SelectAll, SelectWhere, SelectByIds | List<Entity> | Flow<List<Entity>> |
+| SelectOne, SelectById | Entity? | Flow<Entity?> |
+| Count | Long | Flow<Long> |
+| Exists | Boolean | Flow<Boolean> |
+
+Use abstract, non-generic, non-extension DAO methods and non-null parameters. Entity reads infer the entity from the result; scalar queries require `entity`. Missing single rows return null; empty lists are empty, counts zero and existence false.
+
+```kotlin
+@SelectAll
+fun observeAll(): Flow<List<JournalEntryEntity>>
+
+@SelectOne(orderBy = "id", descending = true)
+suspend fun latest(): JournalEntryEntity?
+
+@SelectById
+suspend fun find(id: Long): JournalEntryEntity?
+
+@SelectByIds
+suspend fun findMany(ids: List<Long>): List<JournalEntryEntity>
+
+@SelectWhere("caption")
+fun observeCaption(caption: String): Flow<List<JournalEntryEntity>>
+
+@Count(entity = JournalEntryEntity::class)
+suspend fun count(): Long
+
+@Exists(entity = JournalEntryEntity::class, property = "id")
+suspend fun exists(id: Long): Boolean
+```
+
+## Primary keys
+
+SelectById takes one non-null parameter per primary-key component, in declared key order, with matching types. SelectByIds takes one non-null List, Set or Collection of non-null keys; only single-column keys are supported for bulk operations. Empty input matches nothing. Bulk reads do not guarantee input order.
+
+## Conditions
+
+SelectWhere requires `property`; SelectOne, Count and Exists allow an empty property for unfiltered queries (no conditions or filter parameters). DeleteWhere requires a property. All five accept `operator = EQUAL`, `and = []`, `or = []`.
+
+| WhereOperator | SQL / parameter |
+|---|---|
+| EQUAL, NOT_EQUAL | =, != / matching property type |
+| GREATER_THAN, GREATER_THAN_OR_EQUAL | >, >= / matching property type |
+| LESS_THAN, LESS_THAN_OR_EQUAL | <, <= / matching property type |
+| LIKE | LIKE / String pattern with caller-supplied wildcards |
+| IN, NOT_IN | IN, NOT IN / List, Set or Collection of matching non-null elements |
+| IS_NULL, IS_NOT_NULL | IS NULL, IS NOT NULL / no parameter |
+
+Use persisted Kotlin property names, not SQL column names. Bind parameters in primary, AND, then OR order, skipping null-check conditions. Scalar parameters must be non-null and match the property type ignoring property nullability. OR alternatives apply to the entire primary AND group: `(primary AND extra) OR alternative`. Arbitrary nested expressions require native SQL.
+
+```kotlin
+@SelectWhere("caption", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
+    or = [WhereCondition("note", WhereOperator.IS_NULL)])
+suspend fun alternatives(caption: String, minId: Long): List<JournalEntryEntity>
+
+@SelectWhere("caption", operator = WhereOperator.IN)
+suspend fun matching(captions: List<String>): List<JournalEntryEntity>
+```
+
+Empty IN matches nothing; empty NOT_IN matches every row for that predicate. Other conditions still apply. SQL NULL semantics remain unchanged.
+
+## Sorting and pagination
+
+SelectAll, SelectWhere and SelectOne accept `orderBy = ""`, `descending = false`, `sort = []`. Use either single-property sorting or `sort = [SortCondition("caption"), SortCondition("id", true)]`, not both. Descending requires a property. Avoid duplicate sort columns. Without sorting, order and SelectOne row choice are unspecified.
+
+SelectAll and SelectWhere also accept `limit = -1`, `offset = 0`, `paginated = false`. -1 omits LIMIT, zero returns no rows, lower values are invalid. Positive static offset requires a static limit and sorting. Dynamic pagination requires sorting and two final non-null Int parameters (limit then offset); do not combine with static limit/offset. Validate dynamic values in the app and use a unique tie-breaker for stable pages.
+
+```kotlin
+@SelectAll(orderBy = "id", limit = 20, offset = 20)
+suspend fun secondPage(): List<JournalEntryEntity>
+
+@SelectWhere("caption", orderBy = "id", paginated = true)
+suspend fun page(caption: String, limit: Int, offset: Int): List<JournalEntryEntity>
+```
+
+SelectOne always selects at most one row. Room controls Flow invalidation; emissions are not a per-write event log.
+
+---
+
+# Delete reference
+
+[README](../README.md)
+
+All four annotations require explicit `entity` and an abstract suspend method returning Int (affected rows) or Unit. No Flow deletion methods.
+
+```kotlin
+@DeleteAll(entity = JournalEntryEntity::class)
+suspend fun clear(): Int
+
+@DeleteById(entity = JournalEntryEntity::class)
+suspend fun remove(id: Long): Int
+
+@DeleteByIds(entity = JournalEntryEntity::class)
+suspend fun removeMany(ids: List<Long>): Int
+
+@DeleteWhere(entity = JournalEntryEntity::class, property = "caption")
+suspend fun removeCaption(caption: String): Int
+```
+
+DeleteAll takes no parameters and deletes every row in one table, not the schema. DeleteById supports single and composite keys with exact non-null parameter types in key order. DeleteByIds supports single-column keys only, using List, Set or Collection of non-null keys; empty input deletes nothing. DeleteWhere requires a nonblank property and follows the [condition rules](query.md#conditions).
+
+**Destructive operations:** an empty NOT_IN collection matches every row for that predicate. If no other condition restricts the deletion, every row is deleted. Guard exclusion lists at the application boundary when this is not intended. Use native Room Delete for entity objects and native Query for more complex SQL. Room and SQLite govern transactions, cascades and triggers; affected-row counts are not a count of all cascaded changes.
+
+---
+
+# Limitations
+
+[README](../README.md)
+
+RoomKit targets Room 3 and common full-entity SELECT, scalar count/existence and DELETE queries. Use native Room for joins, projections, arbitrary expressions, dynamic sort columns, PagingSource and other unsupported convenience operations.
+
+- Use supported persisted properties; embedded, relation, ignored, transient and non-backed properties are not general RoomKit filter targets. Avoid identifiers containing backticks.
+- Property names in annotations are strings and may need updating after refactoring.
+- Composite keys work for single-row key operations, not bulk key collections. Same-type key parameters must be supplied in declared order.
+- Collection queries do not automatically batch large inputs. Respect SQLite binding limits.
+- Pagination is LIMIT/OFFSET, not Paging 3 integration. Stable ordering requires a tie-breaker.
+- RoomKit does not replace schema migrations, transaction design or application authorization. Test existing database migrations before adoption.
+- No independent runtime engine or performance improvement is promised. Compatibility beyond the documented project baseline requires testing.
+
+---
+
+# AI integration guide
+
+[README](../README.md) · [Complete reference](../llms-full.txt)
+
+When generating or editing an Android app, first inspect its Room version, Gradle configuration, entities and existing database. Use RoomKit only when the project targets Room 3 and the requested artifact version is available. Do not silently migrate Room 2 projects or introduce a SQLite driver.
+
+Give the assistant the complete reference, then specify entity definitions, DAO operations, expected return types, ordering, pagination and deletion safety requirements. Ask it to retain native Room operations when RoomKit cannot express the intent.
+
+Suggested instruction:
+
+> Use Room 3 and RoomKit according to the supplied llms-full.txt. Preserve the existing schema and Room configuration. Generate only supported annotations and original DAO/database types. Use Kotlin property names in conditions, bind parameters in primary/AND/OR order and guard destructive exclusion lists. Use native Room Query for unsupported SQL. Build with both KSP processors and fix actual compiler diagnostics. Do not claim a successful build unless it ran.
+
+Review generated changes for correct imports (`androidx.room3`, `net.khoango.roomkit`), matching artifact versions, nullable single-row results, suspend versus Flow signatures, key order, and stable pagination. Check that generated factory imports come from the database package. Do not edit generated code or invent annotation arguments.
+
+For evaluation, see [comparison protocol](evaluation.md).
+
+---
+
+# Exact public annotation declarations
+
+Each block is a separate source file in net.khoango.roomkit.
+
+## Count.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/** Counts rows in a Room entity table, optionally filtered by AND/OR conditions.
+ * Supports suspend Long and non-suspend Flow<Long> results.
+ * An empty property means no filtering and requires zero parameters.
+ */
+// OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class Count(
+    val entity: KClass<*>,
+    val property: String = "",
+    val operator: WhereOperator = WhereOperator.EQUAL,
+    val and: Array<WhereCondition> = [],
+    val or: Array<WhereCondition> = [],
+)
+```
+
+## DeleteAll.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/** Deletes every row in the specified entity table.
+ * Supports parameterless suspend methods returning Int or Unit.
+ */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class DeleteAll(val entity: KClass<*>)
+```
+
+## DeleteById.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/** Deletes a row by its single primary key.
+ * Supports single-parameter suspend methods returning Int or Unit.
+ */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class DeleteById(val entity: KClass<*>)
+```
+
+## DeleteByIds.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/** Deletes rows matching any supplied primary key. Empty collections delete nothing. */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class DeleteByIds(val entity: KClass<*>)
+```
+
+## DeleteWhere.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/** Deletes matching rows. Conditions bind parameters in declaration order.
+ * Requires a non-empty property and a suspend method returning Int or Unit.
+ */
+// OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class DeleteWhere(
+    val entity: KClass<*>,
+    val property: String,
+    val operator: WhereOperator = WhereOperator.EQUAL,
+    val and: Array<WhereCondition> = [],
+    val or: Array<WhereCondition> = [],
+)
+```
+
+## Exists.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/** Checks whether at least one row matches, optionally filtered by AND/OR conditions.
+ * Supports suspend Boolean and non-suspend Flow<Boolean> results.
+ * An empty property means no filtering and requires zero parameters.
+ */
+// OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class Exists(
+    val entity: KClass<*>,
+    val property: String = "",
+    val operator: WhereOperator = WhereOperator.EQUAL,
+    val and: Array<WhereCondition> = [],
+    val or: Array<WhereCondition> = [],
+)
+```
+
+## RoomKitDao.kt
+
+```kotlin
+package net.khoango.roomkit
+
+/**
+ * Marks an interface whose RoomKit methods should be converted into a Room DAO.
+ *
+ * KSP generates a sibling interface named `<OriginalName>_RoomKit` annotated with
+ * Room's `@Dao`. The generated interface overrides each RoomKit method with the
+ * corresponding Room annotation.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+public annotation class RoomKitDao
+```
+
+## RoomKitDatabase.kt
+
+```kotlin
+package net.khoango.roomkit
+
+import kotlin.reflect.KClass
+
+/**
+ * Marks a database declaration for RoomKit code generation.
+ *
+ * RoomKit generates a Room-compatible database subclass
+ * that connects developer-defined DAOs to generated DAOs.
+ *
+ * @property entities The entities included in the database.
+ * @property version The database schema version.
+ * @property exportSchema Whether Room should export the database schema.
+ */
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class RoomKitDatabase(
+    val entities: Array<KClass<*>>,
+    val version: Int,
+    val exportSchema: Boolean = true
+)
+```
+
+## SelectAll.kt
+
+```kotlin
+package net.khoango.roomkit
+
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class SelectAll(
+    val orderBy: String = "",
+    val descending: Boolean = false,
+    val limit: Int = -1,
+    val sort: Array<SortCondition> = [],
+    val offset: Int = 0,
+    val paginated: Boolean = false,
+)
+```
+
+## SelectById.kt
+
+```kotlin
+package net.khoango.roomkit
+
+/** Selects a single entity by its primary key. */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class SelectById
+```
+
+## SelectByIds.kt
+
+```kotlin
+package net.khoango.roomkit
+
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class SelectByIds
+```
+
+## SelectOne.kt
+
+```kotlin
+package net.khoango.roomkit
+
+/** Selects at most one row. Without sorting, row selection is unspecified. */
+// OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class SelectOne(
+    val property: String = "",
+    val operator: WhereOperator = WhereOperator.EQUAL,
+    val and: Array<WhereCondition> = [],
+    val orderBy: String = "",
+    val descending: Boolean = false,
+    val or: Array<WhereCondition> = [],
+    val sort: Array<SortCondition> = [],
+)
+```
+
+## SelectWhere.kt
+
+```kotlin
+package net.khoango.roomkit
+
+/** Filters persisted properties. Conditions bind to parameters in declaration order. */
+// OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class SelectWhere(
+    val property: String,
+    val operator: WhereOperator = WhereOperator.EQUAL,
+    val and: Array<WhereCondition> = [],
+    val orderBy: String = "",
+    val descending: Boolean = false,
+    val limit: Int = -1,
+    val or: Array<WhereCondition> = [],
+    val sort: Array<SortCondition> = [],
+    val offset: Int = 0,
+    val paginated: Boolean = false,
+)
+```
+
+## SortCondition.kt
+
+```kotlin
+package net.khoango.roomkit
+
+/** Sort by a persisted Kotlin property, in declaration order. */
+@Target(AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.BINARY)
+@MustBeDocumented
+public annotation class SortCondition(val property: String, val descending: Boolean = false)
+```
+
+## WhereCondition.kt
+
+```kotlin
+package net.khoango.roomkit
+
+/** An additional AND condition bound to the next method parameter. */
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.ANNOTATION_CLASS)
+public annotation class WhereCondition(
+    val property: String,
+    val operator: WhereOperator = WhereOperator.EQUAL,
+)
+```
+
+## WhereOperator.kt
+
+```kotlin
+package net.khoango.roomkit
+
+public enum class WhereOperator {
+    EQUAL, NOT_EQUAL, GREATER_THAN, GREATER_THAN_OR_EQUAL,
+    LESS_THAN, LESS_THAN_OR_EQUAL, LIKE,
+    IN,
+    /** Empty collections match every row; use care with deletion queries. */
+    NOT_IN,
+    IS_NULL,
+    IS_NOT_NULL,
+}
+```

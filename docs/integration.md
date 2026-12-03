@@ -1,54 +1,65 @@
-# Entities, databases and Room interoperability
+# Integration
 
-[Back to README](../README.md)
+[README](../README.md)
 
-## Entity metadata
+## Minimal database
 
 ```kotlin
-@Entity(tableName = "notes")
-data class NoteEntity(
-    @PrimaryKey @ColumnInfo(name = "note_id") val id: Long,
-    @ColumnInfo(name = "body_text") val content: String,
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.Insert
+import androidx.room3.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+import net.khoango.roomkit.*
+
+@Entity(tableName = "journal_entries")
+data class JournalEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val caption: String,
+    val note: String? = null,
 )
-```
 
-`@SelectWhere("content")` resolves `body_text`; `@DeleteById(entity = NoteEntity::class)` resolves `note_id`. Use Kotlin property names in filters and sorting. A single key declared in Entity.primaryKeys is also recognized. The resolver excludes unsupported embedded, relation, ignored, transient and non-backed properties. Avoid identifiers containing backticks. Custom mapping behavior is implemented but broader dedicated tests are pending.
-
-## Database declarations
-
-`@RoomKitDatabase(entities: Array<KClass<*>>, version: Int, exportSchema: Boolean = true)` is used on an abstract RoomDatabase subclass. List the entities and expose original RoomKit DAO interfaces through abstract parameterless accessors. Do not annotate the same class with both database annotations.
-
-For an application database named `AppDatabase`, RoomKit automatically generates these functions in its package:
-
-```kotlin
-buildAppDatabase(AppDatabase::class, context, "app.db")
-buildInMemoryAppDatabase(AppDatabase::class, context)
-```
-
-Both return AppDatabase. Both accept an optional builder configuration lambda. Use the persistent factory for application storage and in-memory factory for isolated tests. Reuse the persistent database instance and close test instances after use. Standard Room builder options remain available, but advanced options and migrations require separate compatibility testing.
-
-## Native Room methods
-
-Keep imports from androidx.room for Insert, Update, Delete, Query and Transaction. RoomKit does not redefine these. For example:
-
-```kotlin
 @RoomKitDao
-interface NoteDao {
+interface JournalEntryDao {
     @Insert
-    suspend fun insert(note: NoteEntity): Long
-
-    @Update
-    suspend fun update(note: NoteEntity): Int
-
-    @Delete
-    suspend fun delete(note: NoteEntity): Int
-
-    @Query("SELECT body_text FROM notes")
-    suspend fun allContent(): List<String>
+    suspend fun insert(entry: JournalEntryEntity): Long
 
     @SelectAll
-    fun observeNotes(): Flow<List<NoteEntity>>
+    fun observeAll(): Flow<List<JournalEntryEntity>>
+
+    @SelectById
+    suspend fun findById(id: Long): JournalEntryEntity?
+}
+
+@RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun journalEntryDao(): JournalEntryDao
 }
 ```
 
-Do not combine multiple RoomKit query annotations on one method or mix a native Query with a RoomKit query annotation on the same method. For joins, projections, custom SQL and unsupported operations, use native Room. This guide describes intended interoperability; the sample directly exercises native Insert and RoomKit queries/deletes, not every native annotation combination.
+Build the project, then use the generated factory from the database package:
+
+```kotlin
+val database = buildAppDatabase(AppDatabase::class, context, "app.db")
+val dao = database.journalEntryDao()
+```
+
+Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
+
+## Entity mapping
+
+Use Room entities and persisted Kotlin property names in RoomKit conditions and sorting. For `@ColumnInfo(name = "body_text") val content: String`, use `content`, not `body_text`. Composite keys declared in `Entity.primaryKeys` follow the declared column order.
+
+## Database factories
+
+`@RoomKitDatabase(entities, version, exportSchema = true)` marks an abstract RoomDatabase subclass. Expose original DAO interfaces via abstract parameterless accessors. Do not combine it with native `@Database` on the same class. Use `@RoomKitDao` on interfaces rather than native `@Dao` for RoomKit methods.
+
+```kotlin
+val testDatabase = buildInMemoryAppDatabase(AppDatabase::class, context)
+```
+
+Both factories accept an optional trailing Room builder configuration lambda. Configure migrations or a custom driver there if your app needs them. RoomKit leaves default driver selection to Room. Close test databases after use. Do not reference generated implementation types.
+
+## Native Room interoperability
+
+Keep native `@Insert`, `@Update`, `@Upsert`, `@Delete`, `@Query` and `@Transaction` from `androidx.room3` where appropriate. Do not combine a RoomKit query annotation with another query annotation on the same method. Use native queries for joins, projections and custom SQL. Validate migrations on real existing schemas before switching a shipped database to RoomKit.

@@ -1,0 +1,15 @@
+# RoomKit
+
+> Kotlin compile-time extension for AndroidX Room 3. Write the intent. Let RoomKit generate the SQL.
+
+RoomKit generates common SELECT and DELETE queries through KSP. Keep native Room APIs for other operations. Planned 1.0.0 coordinates are not yet asserted to be published.
+
+## Documentation
+
+- [Installation](docs/installation.md): dependencies and baseline.
+- [Integration](docs/integration.md): entity, DAO and database example.
+- [Queries](docs/query.md): return types, predicates, sorting and pagination.
+- [Deletion](docs/delete.md): destructive operation contracts.
+- [Limitations](docs/limitations.md): unsupported operations.
+- [AI integration](docs/ai-integration.md): generation and verification guidance.
+- [Full reference](llms-full.txt): self-contained reference including annotation declarations.
