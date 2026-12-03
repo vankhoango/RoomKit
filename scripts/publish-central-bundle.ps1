@@ -57,6 +57,24 @@ function Assert-Valid {
     }
 }
 
+function Get-HttpStatusCode {
+    param([System.Exception]$Exception)
+
+    $current = $Exception
+    while ($null -ne $current) {
+        $responseProperty = $current.PSObject.Properties['Response']
+        if ($null -ne $responseProperty -and $null -ne $responseProperty.Value) {
+            $statusProperty = $responseProperty.Value.PSObject.Properties['StatusCode']
+            if ($null -ne $statusProperty -and $null -ne $statusProperty.Value) {
+                return [int]$statusProperty.Value
+            }
+        }
+        $current = $current.InnerException
+    }
+
+    return 0
+}
+
 function Write-Step {
     param([string]$Message)
 
@@ -267,12 +285,9 @@ try {
             -ErrorAction Stop
     }
     catch {
-        $httpStatus = "unavailable"
-
-        if ($null -ne $_.Exception.Response) {
-            $httpStatus = [string](
-                [int]$_.Exception.Response.StatusCode
-            )
+        $httpStatus = Get-HttpStatusCode -Exception $_.Exception
+        if ($httpStatus -eq 0) {
+            $httpStatus = "unavailable"
         }
 
         throw (
@@ -342,13 +357,7 @@ try {
                 -ErrorAction Stop
         }
         catch {
-            $httpStatus = 0
-
-            if ($null -ne $_.Exception.Response) {
-                $httpStatus = [int](
-                    $_.Exception.Response.StatusCode
-                )
-            }
+            $httpStatus = Get-HttpStatusCode -Exception $_.Exception
 
             if (
                 $httpStatus -eq 0 -or
