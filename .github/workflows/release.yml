@@ -12,6 +12,11 @@ on:
         description: "Release tag to validate, e.g. v1.0.0-rc01"
         required: true
         type: string
+      signing_dry_run:
+        description: "Generate and validate a signed bundle without uploading"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -230,24 +235,18 @@ jobs:
             echo "| Result | $JOB_STATUS |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  publish-release:
-    name: Sign, validate and upload release
-
-    needs:
-      - validate-release
-      - release-quality
-
+  sign-release:
+    name: Sign and validate release bundle
+    needs: [validate-release, release-quality]
     if: >-
-      github.event_name == 'push' &&
-      github.ref_type == 'tag' &&
-      needs.validate-release.outputs.publish == 'true'
-
+      needs.validate-release.outputs.publish == 'true' ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main' && inputs.signing_dry_run == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-
-    environment:
-      name: maven-central
-
+    environment: release-signing
+    outputs:
+      sha256: ${{ steps.bundle.outputs.sha256 }}
     env:
       RELEASE_VERSION: ${{ needs.validate-release.outputs.version }}
       RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
@@ -260,21 +259,40 @@ jobs:
           ref: ${{ needs.validate-release.outputs.commit }}
           persist-credentials: false
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+      - name: Build publication environment
+        run: docker compose --progress plain build ci
 
-      - name: Verify release build environment
+      - name: Generate signed publication bundle in Docker
         shell: bash
+        env:
+          ROOMKIT_SIGNING_KEY: ${{ secrets.ROOMKIT_SIGNING_KEY }}
+          ROOMKIT_SIGNING_PASSWORD: ${{ secrets.ROOMKIT_SIGNING_PASSWORD }}
         run: |
           set -euo pipefail
-
-          java -version
-          gpg --version
-          pwsh --version
-          bash gradlew --version
+          test -n "$ROOMKIT_SIGNING_KEY"
+          test -n "$ROOMKIT_SIGNING_PASSWORD"
+          mkdir -p artifacts
+          docker compose run --rm -T --no-deps \
+            -e ROOMKIT_SIGNING_KEY -e ROOMKIT_SIGNING_PASSWORD \
+            -e RELEASE_VERSION shell bash -euc '
+              java -version
+              gpg --version
+              pwsh --version
+              test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+              test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+              bash gradlew :generateCentralBundle \
+                "-Proomkit.version=$RELEASE_VERSION" \
+                "-Proomkit.signing.enabled=true" \
+                --no-daemon --no-build-cache --no-configuration-cache --console=plain
+              unset ROOMKIT_SIGNING_KEY ROOMKIT_SIGNING_PASSWORD
+              bundle="build/central-bundle/roomkit-$RELEASE_VERSION.zip"
+              test -s "$bundle"
+              mkdir -p /artifacts/central-bundle
+              cp -- "$bundle" /artifacts/central-bundle/
+            '
+          sudo chown -R "$(id -u):$(id -g)" artifacts/central-bundle
+          mkdir -p build/central-bundle
+          mv -- "artifacts/central-bundle/roomkit-$RELEASE_VERSION.zip" build/central-bundle/
 
       - name: Prepare isolated GPG keyring
         shell: bash
@@ -325,33 +343,6 @@ jobs:
           fi
 
           echo "Public signing key verified."
-
-      - name: Generate signed publication bundle
-        shell: bash
-        env:
-          ROOMKIT_SIGNING_KEY: ${{ secrets.ROOMKIT_SIGNING_KEY }}
-          ROOMKIT_SIGNING_PASSWORD: ${{ secrets.ROOMKIT_SIGNING_PASSWORD }}
-        run: |
-          set -euo pipefail
-
-          if [[ -z "$ROOMKIT_SIGNING_KEY" ]]; then
-            echo "::error::ROOMKIT_SIGNING_KEY is missing."
-            exit 1
-          fi
-
-          if [[ -z "$ROOMKIT_SIGNING_PASSWORD" ]]; then
-            echo "::error::ROOMKIT_SIGNING_PASSWORD is missing."
-            exit 1
-          fi
-
-          bash gradlew \
-            :generateCentralBundle \
-            "-Proomkit.version=$RELEASE_VERSION" \
-            "-Proomkit.signing.enabled=true" \
-            --no-daemon \
-            --no-build-cache \
-            --no-configuration-cache \
-            --console=plain
 
       - name: Verify publication bundle
         id: bundle
@@ -408,7 +399,19 @@ jobs:
 
           echo "Validated bundle integrity: PASS"
 
+      - name: Run non-uploading publication preflight
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & ./scripts/publish-central-bundle.ps1 `
+              -Version $env:RELEASE_VERSION `
+              -SigningFingerprint $env:ROOMKIT_SIGNING_FINGERPRINT `
+              -ExpectedSha256 $env:EXPECTED_SHA256 `
+              -BundlePath $env:BUNDLE_PATH
+          exit 0
+
       - name: Archive validated publication bundle
+        if: needs.validate-release.outputs.publish == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: roomkit-${{ needs.validate-release.outputs.version }}-signed-bundle
@@ -416,6 +419,118 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+
+      - name: Clean Docker resources
+        if: always()
+        run: docker compose down --rmi all --volumes --remove-orphans
+
+      - name: Clean release staging files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- \
+            build/central-repository \
+            build/central-bundle
+
+      - name: Clean isolated GPG keyring
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${GNUPGHOME:-}" &&
+                "$GNUPGHOME" == "$RUNNER_TEMP"/roomkit-gpg.* &&
+                -d "$GNUPGHOME" ]]; then
+            gpgconf --kill all || true
+            rm -rf -- "$GNUPGHOME"
+          fi
+      - name: Clean exported bundle
+        if: always()
+        run: sudo rm -rf -- artifacts/central-bundle
+
+
+  publish-release:
+    name: Upload validated release to Central Portal
+    needs: [validate-release, sign-release]
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' &&
+      needs.validate-release.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: maven-central
+    env:
+      RELEASE_VERSION: ${{ needs.validate-release.outputs.version }}
+      RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
+      RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
+
+      EXPECTED_SHA256: ${{ needs.sign-release.outputs.sha256 }}
+    steps:
+      - name: Checkout validated release commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.validate-release.outputs.commit }}
+          persist-credentials: false
+
+      - name: Download validated publication bundle
+        uses: actions/download-artifact@v5
+        with:
+          name: roomkit-${{ needs.validate-release.outputs.version }}-signed-bundle
+          path: build/central-bundle
+
+      - name: Set bundle path
+        shell: bash
+        run: |
+          echo "BUNDLE_PATH=build/central-bundle/roomkit-$RELEASE_VERSION.zip" >> "$GITHUB_ENV"
+
+      - name: Prepare isolated GPG keyring
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PUBLIC_KEY=".github/keys/roomkit-release-public.asc"
+
+          if [[ ! -s "$PUBLIC_KEY" ]]; then
+            echo "::error::RoomKit public signing key is missing or empty."
+            exit 1
+          fi
+
+          if grep -q "BEGIN PGP PRIVATE KEY BLOCK" "$PUBLIC_KEY"; then
+            echo "::error::Private key material must not be stored in the repository."
+            exit 1
+          fi
+
+          GNUPGHOME="$(mktemp -d "$RUNNER_TEMP/roomkit-gpg.XXXXXX")"
+          chmod 700 "$GNUPGHOME"
+          export GNUPGHOME
+
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+
+          gpg --batch --no-tty --import "$PUBLIC_KEY"
+
+          PRIMARY_FINGERPRINTS="$(
+            gpg --batch --with-colons --fingerprint --list-keys |
+              awk -F: '
+                $1 == "pub" { primary = 1; next }
+                $1 == "fpr" && primary {
+                  print $10
+                  primary = 0
+                }
+              '
+          )"
+
+          if [[ "$PRIMARY_FINGERPRINTS" != "$ROOMKIT_SIGNING_FINGERPRINT" ]]; then
+            echo "::error::Unexpected public signing key fingerprint."
+            exit 1
+          fi
+
+          SECRET_KEYS="$(gpg --batch --with-colons --list-secret-keys)"
+
+          if grep -q '^sec:' <<< "$SECRET_KEYS"; then
+            echo "::error::Verification keyring contains private key material."
+            exit 1
+          fi
+
+          echo "Public signing key verified."
 
       - name: Upload bundle to Central Portal
         id: central
