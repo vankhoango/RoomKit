@@ -1,0 +1,499 @@
+
+name: RoomKit Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to validate, e.g. v1.0.0-rc01"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roomkit-release
+  cancel-in-progress: false
+
+env:
+  ROOMKIT_SIGNING_FINGERPRINT: D70D9BEBDB6FB4525F13DD3B63A8A378BAB3EF92
+
+jobs:
+  validate-release:
+    name: Validate release eligibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      tag: ${{ steps.validate.outputs.tag }}
+      commit: ${{ steps.validate.outputs.commit }}
+      prerelease: ${{ steps.validate.outputs.prerelease }}
+      publish: ${{ steps.validate.outputs.publish }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release eligibility
+        id: validate
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_SHA: ${{ github.sha }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          case "$EVENT_NAME" in
+            push)
+              if [[ "$REF_TYPE" != "tag" ]]; then
+                echo "::error::Release push must reference a tag."
+                exit 1
+              fi
+
+              TAG="$REF_NAME"
+              PUBLISH=true
+              ;;
+
+            workflow_dispatch)
+              if [[ "$REF_TYPE" != "branch" || "$REF_NAME" != "main" ]]; then
+                echo "::error::Manual validation must run from main."
+                exit 1
+              fi
+
+              TAG="$INPUT_RELEASE_TAG"
+              PUBLISH=false
+              ;;
+
+            *)
+              echo "::error::Unsupported release event."
+              exit 1
+              ;;
+          esac
+
+          VERSION_PATTERN='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc(0[1-9]|[1-9][0-9]))?$'
+
+          if [[ ! "$TAG" =~ $VERSION_PATTERN ]]; then
+            echo "::error::Invalid RoomKit release tag."
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+          COMMIT="$(git rev-parse --verify "$EVENT_SHA^{commit}")"
+
+          PRERELEASE=false
+
+          if [[ "$VERSION" == *-rc* ]]; then
+            PRERELEASE=true
+          fi
+
+          if [[ "$PUBLISH" == "true" ]]; then
+            TAG_COMMIT="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+
+            if [[ "$TAG_COMMIT" != "$COMMIT" ]]; then
+              echo "::error::Release tag does not match triggering commit."
+              exit 1
+            fi
+          fi
+
+          if ! git show-ref --verify --quiet refs/remotes/origin/main; then
+            echo "::error::Remote main branch is unavailable."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor \
+            "$COMMIT" refs/remotes/origin/main; then
+            echo "::error::Release commit is not part of main branch history."
+            exit 1
+          fi
+
+          {
+            echo "version=$VERSION"
+            echo "tag=$TAG"
+            echo "commit=$COMMIT"
+            echo "prerelease=$PRERELEASE"
+            echo "publish=$PUBLISH"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Release eligibility"
+            echo ""
+            echo "| Property | Value |"
+            echo "| --- | --- |"
+            echo "| Tag | $TAG |"
+            echo "| Version | $VERSION |"
+            echo "| Commit | $COMMIT |"
+            echo "| Prerelease | $PRERELEASE |"
+            echo "| Publication eligible | $PUBLISH |"
+            echo "| Result | Passed |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "ROOMKIT RELEASE ELIGIBILITY PASSED"
+
+  release-quality:
+    name: Release quality gates
+    needs: validate-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout validated release commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.validate-release.outputs.commit }}
+          persist-credentials: false
+
+      - name: Verify Docker environment
+        run: |
+          docker version
+          docker compose version
+          docker info
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build RoomKit CI image
+        run: docker compose --progress plain build ci
+
+      - name: Run release quality gates
+        run: docker compose run --rm -T ci
+
+      - name: Normalize artifact permissions
+        if: always()
+        run: |
+          if [ -d artifacts ]; then
+            sudo chown -R "$(id -u):$(id -g)" artifacts
+            sudo chmod -R u+rwX artifacts
+          fi
+
+      - name: Upload compiler reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-compiler-reports
+          path: artifacts/compiler/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Android build outputs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-android-build-outputs
+          path: artifacts/android/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload local Maven repository
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-local-maven-repository
+          path: artifacts/publication/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Clean Docker resources
+        if: always()
+        run: |
+          docker compose down \
+            --rmi all \
+            --volumes \
+            --remove-orphans
+
+      - name: Write quality gate summary
+        if: always()
+        env:
+          RELEASE_VERSION: ${{ needs.validate-release.outputs.version }}
+          RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## Release quality gates"
+            echo ""
+            echo "| Property | Value |"
+            echo "| --- | --- |"
+            echo "| Version | $RELEASE_VERSION |"
+            echo "| Commit | $RELEASE_COMMIT |"
+            echo "| Environment | Docker CI |"
+            echo "| Result | $JOB_STATUS |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-release:
+    name: Sign, validate and upload release
+
+    needs:
+      - validate-release
+      - release-quality
+
+    if: >-
+      github.event_name == 'push' &&
+      github.ref_type == 'tag' &&
+      needs.validate-release.outputs.publish == 'true'
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    environment:
+      name: maven-central
+
+    env:
+      RELEASE_VERSION: ${{ needs.validate-release.outputs.version }}
+      RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
+      RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
+
+    steps:
+      - name: Checkout validated release commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.validate-release.outputs.commit }}
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify release build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          java -version
+          gpg --version
+          pwsh --version
+          bash gradlew --version
+
+      - name: Prepare isolated GPG keyring
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PUBLIC_KEY=".github/keys/roomkit-release-public.asc"
+
+          if [[ ! -s "$PUBLIC_KEY" ]]; then
+            echo "::error::RoomKit public signing key is missing or empty."
+            exit 1
+          fi
+
+          if grep -q "BEGIN PGP PRIVATE KEY BLOCK" "$PUBLIC_KEY"; then
+            echo "::error::Private key material must not be stored in the repository."
+            exit 1
+          fi
+
+          GNUPGHOME="$(mktemp -d "$RUNNER_TEMP/roomkit-gpg.XXXXXX")"
+          chmod 700 "$GNUPGHOME"
+          export GNUPGHOME
+
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+
+          gpg --batch --no-tty --import "$PUBLIC_KEY"
+
+          PRIMARY_FINGERPRINTS="$(
+            gpg --batch --with-colons --fingerprint --list-keys |
+              awk -F: '
+                $1 == "pub" { primary = 1; next }
+                $1 == "fpr" && primary {
+                  print $10
+                  primary = 0
+                }
+              '
+          )"
+
+          if [[ "$PRIMARY_FINGERPRINTS" != "$ROOMKIT_SIGNING_FINGERPRINT" ]]; then
+            echo "::error::Unexpected public signing key fingerprint."
+            exit 1
+          fi
+
+          SECRET_KEYS="$(gpg --batch --with-colons --list-secret-keys)"
+
+          if grep -q '^sec:' <<< "$SECRET_KEYS"; then
+            echo "::error::Verification keyring contains private key material."
+            exit 1
+          fi
+
+          echo "Public signing key verified."
+
+      - name: Generate signed publication bundle
+        shell: bash
+        env:
+          ROOMKIT_SIGNING_KEY: ${{ secrets.ROOMKIT_SIGNING_KEY }}
+          ROOMKIT_SIGNING_PASSWORD: ${{ secrets.ROOMKIT_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$ROOMKIT_SIGNING_KEY" ]]; then
+            echo "::error::ROOMKIT_SIGNING_KEY is missing."
+            exit 1
+          fi
+
+          if [[ -z "$ROOMKIT_SIGNING_PASSWORD" ]]; then
+            echo "::error::ROOMKIT_SIGNING_PASSWORD is missing."
+            exit 1
+          fi
+
+          bash gradlew \
+            :generateCentralBundle \
+            "-Proomkit.version=$RELEASE_VERSION" \
+            "-Proomkit.signing.enabled=true" \
+            --no-daemon \
+            --no-build-cache \
+            --no-configuration-cache \
+            --console=plain
+
+      - name: Verify publication bundle
+        id: bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BUNDLE_PATH="build/central-bundle/roomkit-$RELEASE_VERSION.zip"
+
+          if [[ ! -f "$BUNDLE_PATH" || ! -s "$BUNDLE_PATH" ]]; then
+            echo "::error::Signed publication bundle is missing or empty."
+            exit 1
+          fi
+
+          BUNDLE_SHA256="$(sha256sum "$BUNDLE_PATH" | cut -d ' ' -f 1)"
+
+          {
+            echo "path=$BUNDLE_PATH"
+            echo "sha256=$BUNDLE_SHA256"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "BUNDLE_PATH=$BUNDLE_PATH"
+            echo "EXPECTED_SHA256=$BUNDLE_SHA256"
+          } >> "$GITHUB_ENV"
+
+          echo "Bundle: $BUNDLE_PATH"
+          echo "SHA-256: $BUNDLE_SHA256"
+
+      - name: Run publication bundle regression tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
+
+          & ./scripts/test-central-bundle-validation.ps1 `
+              -Version $env:RELEASE_VERSION `
+              -SigningFingerprint $env:ROOMKIT_SIGNING_FINGERPRINT `
+              -BundlePath $env:BUNDLE_PATH
+
+          exit 0
+
+      - name: Verify validated bundle integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ACTUAL_SHA256="$(sha256sum "$BUNDLE_PATH" | cut -d ' ' -f 1)"
+
+          if [[ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::Publication bundle changed during validation."
+            exit 1
+          fi
+
+          echo "Validated bundle integrity: PASS"
+
+      - name: Archive validated publication bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: roomkit-${{ needs.validate-release.outputs.version }}-signed-bundle
+          path: ${{ steps.bundle.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Upload bundle to Central Portal
+        id: central
+        shell: pwsh
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
+
+          & ./scripts/publish-central-bundle.ps1 `
+              -Version $env:RELEASE_VERSION `
+              -SigningFingerprint $env:ROOMKIT_SIGNING_FINGERPRINT `
+              -ExpectedSha256 $env:EXPECTED_SHA256 `
+              -BundlePath $env:BUNDLE_PATH `
+              -TimeoutMinutes 20 `
+              -PollingIntervalSeconds 15 `
+              -Upload
+
+      - name: Verify Central Portal deployment
+        shell: bash
+        env:
+          DEPLOYMENT_ID: ${{ steps.central.outputs.deployment_id }}
+          DEPLOYMENT_STATE: ${{ steps.central.outputs.deployment_state }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$DEPLOYMENT_ID" ]]; then
+            echo "::error::Central Portal deployment ID is missing."
+            exit 1
+          fi
+
+          if [[ "$DEPLOYMENT_STATE" != "VALIDATED" ]]; then
+            echo "::error::Central Portal deployment is not validated."
+            exit 1
+          fi
+
+          {
+            echo "## Release deployment"
+            echo ""
+            echo "| Property | Value |"
+            echo "| --- | --- |"
+            echo "| Version | $RELEASE_VERSION |"
+            echo "| Tag | $RELEASE_TAG |"
+            echo "| Commit | $RELEASE_COMMIT |"
+            echo "| Bundle SHA-256 | $EXPECTED_SHA256 |"
+            echo "| Signing fingerprint | $ROOMKIT_SIGNING_FINGERPRINT |"
+            echo "| Bundle validation | Passed |"
+            echo "| Regression tests | Passed |"
+            echo "| Deployment ID | $DEPLOYMENT_ID |"
+            echo "| Deployment state | $DEPLOYMENT_STATE |"
+            echo "| Publishing type | USER_MANAGED |"
+            echo ""
+            echo "Manual publication is required in Central Portal."
+            echo ""
+            echo "[Open Central Portal](https://central.sonatype.com/publishing)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "ROOMKIT RELEASE DEPLOYMENT VALIDATED"
+
+      - name: Clean release staging files
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- \
+            build/central-repository \
+            build/central-bundle
+
+      - name: Clean isolated GPG keyring
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${GNUPGHOME:-}" &&
+                "$GNUPGHOME" == "$RUNNER_TEMP"/roomkit-gpg.* &&
+                -d "$GNUPGHOME" ]]; then
+            gpgconf --kill all || true
+            rm -rf -- "$GNUPGHOME"
+          fi
