@@ -11,4 +11,4 @@
 | Schema export warning | Configure Room schema export or deliberately disable export for disposable tests. |
 | KOIN-D002 | Register ViewModel, check component scan scope and loaded modules. This is a Koin diagnostic. |
 
-RC01 does not support `value`; use parameter binding, RC02 after publication, or a current SNAPSHOT.
+If `value` is unresolved, check the resolved runtime dependency and ensure the compiler uses the same RoomKit version.

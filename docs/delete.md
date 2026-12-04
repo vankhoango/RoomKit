@@ -1,4 +1,4 @@
-# Delete reference
+# Deletions
 
 [README](../README.md)
 
@@ -41,7 +41,7 @@ suspend fun deleteByStatus(completed: Boolean): Int
 ```
 Call: `dao.deleteByStatus(true)`.
 
-### Delete completed (RC02 / SNAPSHOT)
+### Delete completed
 
 ```kotlin
 @DeleteWhere(entity = TodoEntity::class, property = "completed", value = "true")
