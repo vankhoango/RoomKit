@@ -2,19 +2,54 @@
 
 > Kotlin compile-time extension for AndroidX Room 3. Write the intent. Let RoomKit generate the SQL.
 
-RoomKit generates common SELECT and DELETE queries through KSP. Keep native Room APIs for other operations. This reference targets RC02; RC01 does not support constant predicates.
+RoomKit provides a declarative annotation API for common selection, counting, existence checks, and deletion operations. It generates Room-compatible queries through Kotlin Symbol Processing (KSP).
+
+RoomKit complements native Room rather than replacing it. Continue using native Room APIs for insertion, updates, transactions, migrations, and complex queries.
+
+This documentation targets RoomKit 1.0.0.
 
 ## Documentation
 
-- [Installation](docs/installation.md): dependencies and baseline.
-- [Integration](docs/integration.md): entity, DAO and database example.
-- [Selection](docs/query.md)
-- [Conditions and operators](docs/conditions.md)
-- [Count and Exists](docs/count-and-exists.md)
-- [Deletion](docs/delete.md)
-- [Sorting and pagination](docs/sorting-and-pagination.md)
-- [API reference](docs/api-reference.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Limitations](docs/limitations.md): unsupported operations.
-- [AI integration](docs/ai-integration.md): generation and verification guidance.
-- [Full reference](llms-full.txt): self-contained reference including annotation declarations.
+- [Installation](docs/installation.md): Dependencies, Gradle configuration, and compatibility.
+- [Getting Started](docs/tutorial.md): Step-by-step tutorial for creating your first RoomKit database.
+- [Integration](docs/integration.md): Database configuration, native Room interoperability, migrations, and dependency injection.
+- [Selection](docs/query.md): Select all records, single records, primary-key collections, and filtered records.
+- [Conditions and operators](docs/conditions.md): Dynamic and constant predicates, comparison operators, collection conditions, null checks, and combined AND/OR conditions.
+- [Count and Exists](docs/count-and-exists.md): Scalar and observable counting and existence queries.
+- [Deletions](docs/delete.md): Delete records by primary key, primary-key collections, conditions, or entire tables.
+- [Sorting and pagination](docs/sorting-and-pagination.md): Single-property sorting, multiple-property sorting, and static or dynamic pagination.
+- [API reference](docs/api-reference.md): Exact public annotation declarations, parameters, default values, and operators.
+- [Limitations](docs/limitations.md): Supported capabilities, restrictions, and operations requiring native Room.
+- [Troubleshooting](docs/troubleshooting.md): Configuration, compilation, code generation, and integration issues.
+- [AI integration](docs/ai-integration.md): Instructions, prompts, and verification guidance for AI-assisted development.
+- [Full reference](llms-full.txt): Self-contained technical reference for AI coding assistants.
+
+## Essential usage rules
+
+- Use AndroidX Room 3 and configure both Room and RoomKit KSP processors.
+- Keep RoomKit runtime and compiler versions identical.
+- Use `androidx.room3` and `net.khoango.roomkit` imports.
+- Use standard Room entities, `@RoomKitDao` interfaces, and `@RoomKitDatabase` database declarations.
+- Use generated database factories and original DAO and database types.
+- Use persisted Kotlin property names rather than SQL column names in filtering and sorting annotations.
+- Follow documented parameter binding order, primary-key order, and method signature requirements.
+- Use suspend methods for one-shot operations and non-suspend methods for observable Flow queries.
+- Use nullable entity return types for single-record selections.
+- Use deterministic ordering for pagination.
+- Review destructive operations carefully, particularly empty `NOT_IN` collections.
+- Preserve existing database schemas, migrations, and Room configuration unless changes are explicitly requested.
+- Do not introduce a separate SQLite driver solely for RoomKit.
+- Use native Room APIs for unsupported operations.
+- Do not invent annotations, operators, or annotation arguments.
+- Do not manually modify generated code.
+- Verify generated code through compilation and relevant application tests.
+
+## Guidance for AI coding assistants
+
+Read [llms-full.txt](llms-full.txt) before generating or modifying RoomKit code.
+
+Inspect the application's existing dependencies, entities, DAOs, database declarations, and architecture before proposing changes.
+
+Use the documented API and preserve native Room capabilities. Do not silently migrate Room 2 applications to Room 3 or introduce unrelated architectural changes.
+
+Resolve actual compiler diagnostics and report verification results accurately. Do not claim successful compilation or testing unless it was executed successfully.

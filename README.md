@@ -4,41 +4,62 @@
 
 RoomKit is a Kotlin compile-time extension for AndroidX Room 3. Express common SELECT and DELETE operations with annotations while keeping Room's database engine, SQL validation and reactive queries.
 
-## Installation
+## Room vs. RoomKit
 
-> This guide targets RC02. Until its Maven Central deployment is published, use RC01 (without constant predicates) or a current local SNAPSHOT.
+**Room**
 
 ```kotlin
+@Query("SELECT * FROM TodoEntity")
+fun getAll(): Flow<List<TodoEntity>>
+
+@Query("SELECT * FROM TodoEntity WHERE completed = 1")
+fun getCompleted(): Flow<List<TodoEntity>>
+
+@Query("DELETE FROM TodoEntity WHERE id = :id")
+suspend fun deleteById(id: Long): Int
+```
+
+**RoomKit**
+
+```kotlin
+@SelectAll
+fun getAll(): Flow<List<TodoEntity>>
+
+@SelectWhere(property = "completed", value = "true")
+fun getCompleted(): Flow<List<TodoEntity>>
+
+@DeleteById(TodoEntity::class)
+suspend fun deleteById(id: Long): Int
+```
+**And More**
+
+Keep native Room annotations for inserts, updates and custom SQL. RoomKit does not replace Room or promise faster SQL execution.
+
+## Installation
+
+```kotlin
+//Project root build.grade.kts
+plugins {
+    id("com.google.devtools.ksp") version "2.3.15" apply false
+}
+
+//app or module build.grade.kts
+plugins {
+    id("com.google.devtools.ksp")
+}
+
 dependencies {
     // Room 3
     implementation("androidx.room3:room3-runtime:3.0.3")
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc02")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc02")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
 }
 ```
 
 See [installation](docs/installation.md) for requirements.
-
-## Room vs. RoomKit
-
-**Room**
-
-```kotlin
-@Query("SELECT * FROM todos ORDER BY id DESC")
-fun observeAll(): Flow<List<TodoEntity>>
-```
-
-**RoomKit**
-
-```kotlin
-@SelectAll(orderBy = "id", descending = true)
-fun observeAll(): Flow<List<TodoEntity>>
-```
-
-Keep native Room annotations for inserts, updates and custom SQL. RoomKit does not replace Room or promise faster SQL execution.
 
 ## Quick start
 
@@ -97,16 +118,19 @@ Reuse the database instance. Call suspend DAO methods from a coroutine and colle
 
 ## Documentation
 
-- [Integration](docs/integration.md)
-- [Selection](docs/query.md)
-- [Conditions and operators](docs/conditions.md)
-- [Count and Exists](docs/count-and-exists.md)
-- [Deletion](docs/delete.md)
-- [Sorting and pagination](docs/sorting-and-pagination.md)
-- [API reference](docs/api-reference.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Limitations](docs/limitations.md)
-- [AI integration](docs/ai-integration.md) and [AI reference](llms-full.txt)
+| Documentation | Description |
+|---|---|
+| [Tutorial](tutorial.md) | Getting Started with RoomKit. |
+| [Installation](installation.md) | Room and RoomKit Installation. |
+| [Integration](integration.md) | Integrate RoomKit into real-world applications. |
+| [Queries](query.md) | Explore all selection annotations. |
+| [Conditions](conditions.md) | Use comparison operators, constants, AND, and OR conditions. |
+| [Count and Exists](count-and-exists.md) | Explore scalar and observable queries. |
+| [Deletions](delete.md) | Explore supported deletion operations. |
+| [Sorting and Pagination](sorting-and-pagination.md) | Sort records and retrieve pages of data. |
+| [Limitations](limitations.md) | Understand supported and unsupported capabilities. |
+| [API Reference](api-reference.md) | Explore public annotation declarations. |
+| [AI Integration](ai-integration.md) | Use RoomKit with AI coding assistants. |
 - [Contributing](CONTRIBUTING.md)
 
 ## Compatibility
