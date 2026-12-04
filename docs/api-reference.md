@@ -2,7 +2,7 @@
 
 [README](../README.md)
 
-These declarations are from the RC02 development source. `value` is absent in RC01. See [queries](query.md), [scalar queries](count-and-exists.md), [deletion](delete.md), [conditions](conditions.md), [sorting](sorting-and-pagination.md) and [integration](integration.md) for usage and restrictions.
+The following public declarations describe the RoomKit 1.0.0-rc03 API. All types belong to `net.khoango.roomkit`. See [queries](query.md), [scalar queries](count-and-exists.md), [deletion](delete.md), [conditions](conditions.md), [sorting](sorting-and-pagination.md) and [integration](integration.md) for usage and restrictions.
 
 ## Count
 
@@ -53,8 +53,8 @@ package net.khoango.roomkit
 
 import kotlin.reflect.KClass
 
-/** Deletes a row by its single primary key.
- * Supports single-parameter suspend methods returning Int or Unit.
+/** Deletes a row by its single-column or composite primary key.
+ * Supports suspend methods with one non-null parameter per key component, in key order, returning Int or Unit.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
@@ -69,7 +69,7 @@ package net.khoango.roomkit
 
 import kotlin.reflect.KClass
 
-/** Deletes rows matching any supplied primary key. Empty collections delete nothing. */
+/** Deletes rows matching a collection of single-column primary keys. Empty collections delete nothing. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
 @MustBeDocumented
@@ -83,7 +83,7 @@ package net.khoango.roomkit
 
 import kotlin.reflect.KClass
 
-/** Deletes matching rows. Conditions bind parameters in declaration order.
+/** Deletes matching rows. Dynamic conditions bind parameters in primary, AND, OR order, skipping constants and null checks.
  * Requires a non-empty property and a suspend method returning Int or Unit.
  */
 // OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
@@ -176,6 +176,7 @@ public annotation class RoomKitDatabase(
 ```kotlin
 package net.khoango.roomkit
 
+/** Selects full entity rows with optional sorting and pagination. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
 @MustBeDocumented
@@ -194,7 +195,7 @@ public annotation class SelectAll(
 ```kotlin
 package net.khoango.roomkit
 
-/** Selects a single entity by its primary key. */
+/** Selects a nullable entity by its single-column or composite primary key, in declared key order. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
 @MustBeDocumented
@@ -206,6 +207,7 @@ public annotation class SelectById
 ```kotlin
 package net.khoango.roomkit
 
+/** Selects rows by a collection of single-column primary keys. Empty collections match nothing. */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
 @MustBeDocumented
@@ -240,7 +242,7 @@ public annotation class SelectOne(
 ```kotlin
 package net.khoango.roomkit
 
-/** Filters persisted properties. Conditions bind to parameters in declaration order. */
+/** Filters persisted properties. Dynamic conditions bind parameters in primary, AND, OR order, skipping constants and null checks. */
 // OR alternatives follow the primary AND group; parameters bind primary, AND, then OR.
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)
@@ -278,7 +280,7 @@ public annotation class SortCondition(val property: String, val descending: Bool
 ```kotlin
 package net.khoango.roomkit
 
-/** An additional AND condition bound to the next method parameter. */
+/** An additional AND or OR condition. Dynamic predicates bind the next parameter; constants and null checks consume none. */
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.ANNOTATION_CLASS)
 public annotation class WhereCondition(
@@ -298,7 +300,7 @@ public enum class WhereOperator {
     EQUAL, NOT_EQUAL, GREATER_THAN, GREATER_THAN_OR_EQUAL,
     LESS_THAN, LESS_THAN_OR_EQUAL, LIKE,
     IN,
-    /** Empty collections match every row; use care with deletion queries. */
+    /** Empty collections match every row for this predicate; other conditions still apply. Use care with deletion queries. */
     NOT_IN,
     IS_NULL,
     IS_NOT_NULL,

@@ -2,9 +2,9 @@
 
 RoomKit focuses on concise, compile-time query intent while preserving native Room behavior.
 
-- RC01: published.
-- Phase 6.9: comprehensive API documentation and example validation.
-- Phase 6.10 / RC02: documentation-aware CI, constant predicate regression and independent consumer validation, followed by publication.
-- Stable 1.0.0: candidate validation and controlled AI evaluation before release.
+- Verify published artifacts in independent consumer applications.
+- Establish minimum supported compiler and Android configurations through compatibility testing.
+- Evaluate AI-assisted development using reproducible paired tasks and acceptance tests.
+- Maintain public API stability and improve documentation based on adoption feedback.
 
-See [limitations](docs/limitations.md) for current scope. Historical milestones remain in Git history.
+See [Limitations](docs/limitations.md) for current scope. Historical milestones remain in Git history.

@@ -28,7 +28,7 @@ suspend fun countByStatus(completed: Boolean): Long
 ```
 Call: `dao.countByStatus(true)`.
 
-## Count completed (RC02 / SNAPSHOT)
+## Count completed
 
 ```kotlin
 @Count(entity = TodoEntity::class, property = "completed", value = "true")
@@ -60,7 +60,7 @@ fun observeHasItems(): Flow<Boolean>
 ```
 Call: `dao.observeHasItems()`.
 
-## Fixed status (RC02 / SNAPSHOT)
+## Fixed status
 
 ```kotlin
 @Exists(entity = TodoEntity::class, property = "completed", value = "false")

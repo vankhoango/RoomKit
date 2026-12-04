@@ -1,8 +1,6 @@
-# Conditions
+# Conditions and operators
 
 [README](../README.md)
-
-## Conditions
 
 SelectWhere requires `property`; SelectOne, Count and Exists allow an empty property for unfiltered queries (no conditions or filter parameters). DeleteWhere requires a property. All five accept `operator = EQUAL`, `and = []`, `or = []`.
 
@@ -28,7 +26,7 @@ suspend fun matching(titles: List<String>): List<TodoEntity>
 
 Empty IN matches nothing; empty NOT_IN matches every row for that predicate. Other conditions still apply. SQL NULL semantics remain unchanged.
 
-## Constant predicates (RC02 / local SNAPSHOT)
+## Constant predicates
 
 All five WHERE-based annotations and `WhereCondition` accept `value: String`. Omit it to bind a method parameter. Constants consume no parameters; dynamic conditions bind in primary, AND, OR order, followed by pagination parameters.
 
@@ -37,7 +35,7 @@ All five WHERE-based annotations and `WhereCondition` accept `value: String`. Om
 suspend fun findCompletedTodos(): List<TodoEntity>
 ```
 
-Boolean constants use lowercase `true` or `false` and equality/inequality only. Strings (including empty strings) are quoted and apostrophes escaped; control characters are rejected. Byte, Short, Int, Long, Float and Double constants are parsed and range checked; non-finite floating values are rejected. LIKE requires String. IN, NOT_IN, IS_NULL and IS_NOT_NULL do not accept constants. Custom types and raw SQL expressions are unsupported. The reserved NUL sentinel represents omission. Invalid constants produce RK1415. Use care with constant deletion predicates.
+Boolean constants use lowercase `true` or `false` and equality/inequality only. Strings (including empty strings) are quoted and apostrophes escaped; control characters are rejected. Byte, Short, Int, Long, Float and Double constants are parsed and range checked; non-finite floating values are rejected. LIKE requires String. IN, NOT_IN, IS_NULL and IS_NOT_NULL do not accept constants. Custom types and raw SQL expressions are unsupported. The reserved NUL sentinel (`"\u0000"`) represents omission; do not supply it as a literal value. An explicit empty string is a valid String constant. Invalid constants produce RK1415. Use care with constant deletion predicates.
 
 ## Operator recipes
 All methods below belong in TodoDao. Invoke suspend methods from a coroutine.
@@ -130,7 +128,7 @@ suspend fun findIsNotNull(): List<TodoEntity>
 ```
 Call: `dao.findIsNotNull()`.
 
-## Mixed conditions (RC02 / SNAPSHOT)
+## Mixed conditions
 
 ```kotlin
 @SelectWhere(

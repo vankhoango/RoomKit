@@ -6,8 +6,6 @@ RoomKit is a Kotlin compile-time extension for AndroidX Room 3. Express common S
 
 ## Installation
 
-> This guide targets RC02. Until its Maven Central deployment is published, use RC01 (without constant predicates) or a current local SNAPSHOT.
-
 ```kotlin
 dependencies {
     // Room 3
@@ -15,8 +13,8 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc02")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc02")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc03")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc03")
 }
 ```
 
@@ -37,6 +35,38 @@ fun observeAll(): Flow<List<TodoEntity>>
 @SelectAll(orderBy = "id", descending = true)
 fun observeAll(): Flow<List<TodoEntity>>
 ```
+
+**Filtered selection**
+
+```kotlin
+// Room
+@Query("SELECT * FROM todos WHERE completed = 0")
+fun observePending(): Flow<List<TodoEntity>>
+
+// RoomKit
+@SelectWhere(property = "completed", value = "false")
+fun observePending(): Flow<List<TodoEntity>>
+```
+
+**Counting and deletion**
+
+```kotlin
+// Room
+@Query("SELECT COUNT(*) FROM todos")
+suspend fun countAll(): Long
+
+@Query("DELETE FROM todos WHERE id = :id")
+suspend fun deleteById(id: Long): Int
+
+// RoomKit
+@Count(TodoEntity::class)
+suspend fun countAll(): Long
+
+@DeleteById(TodoEntity::class)
+suspend fun deleteById(id: Long): Int
+```
+
+Each pair shows alternative declarations, not methods to combine in the same DAO.
 
 Keep native Room annotations for inserts, updates and custom SQL. RoomKit does not replace Room or promise faster SQL execution.
 
@@ -86,6 +116,8 @@ val dao = database.todoDao()
 
 Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
 
+For a complete walkthrough, see [Getting Started](docs/tutorial.md).
+
 ## Supported annotations
 
 | Purpose | Annotations |
@@ -97,11 +129,13 @@ Reuse the database instance. Call suspend DAO methods from a coroutine and colle
 
 ## Documentation
 
+- [Installation](docs/installation.md)
+- [Getting Started](docs/tutorial.md)
 - [Integration](docs/integration.md)
 - [Selection](docs/query.md)
 - [Conditions and operators](docs/conditions.md)
 - [Count and Exists](docs/count-and-exists.md)
-- [Deletion](docs/delete.md)
+- [Deletions](docs/delete.md)
 - [Sorting and pagination](docs/sorting-and-pagination.md)
 - [API reference](docs/api-reference.md)
 - [Troubleshooting](docs/troubleshooting.md)

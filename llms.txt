@@ -2,19 +2,36 @@
 
 > Kotlin compile-time extension for AndroidX Room 3. Write the intent. Let RoomKit generate the SQL.
 
-RoomKit generates common SELECT and DELETE queries through KSP. Keep native Room APIs for other operations. This reference targets RC02; RC01 does not support constant predicates.
+RoomKit provides declarative annotations for selection, counting, existence checks and deletion through KSP. Keep native Room APIs for insertion, updates, transactions, migrations and complex queries.
+
+This documentation targets RoomKit 1.0.0-rc03.
 
 ## Documentation
 
-- [Installation](docs/installation.md): dependencies and baseline.
-- [Integration](docs/integration.md): entity, DAO and database example.
+- [Installation](docs/installation.md)
+- [Getting Started](docs/tutorial.md)
+- [Integration](docs/integration.md)
 - [Selection](docs/query.md)
 - [Conditions and operators](docs/conditions.md)
 - [Count and Exists](docs/count-and-exists.md)
-- [Deletion](docs/delete.md)
+- [Deletions](docs/delete.md)
 - [Sorting and pagination](docs/sorting-and-pagination.md)
 - [API reference](docs/api-reference.md)
 - [Troubleshooting](docs/troubleshooting.md)
-- [Limitations](docs/limitations.md): unsupported operations.
-- [AI integration](docs/ai-integration.md): generation and verification guidance.
-- [Full reference](llms-full.txt): self-contained reference including annotation declarations.
+- [Limitations](docs/limitations.md)
+- [AI integration](docs/ai-integration.md)
+- [Full reference](llms-full.txt): Self-contained technical reference including exact annotation declarations.
+
+## Essential usage rules
+
+- Use Room 3, both KSP processors and matching RoomKit artifact versions.
+- Use `androidx.room3` and `net.khoango.roomkit` imports.
+- Use original DAO/database types and generated factories from the database package.
+- Use persisted Kotlin property names, not SQL column names, in conditions and sorting.
+- Bind dynamic parameters in primary, AND, OR order; skip constants and null checks. Pagination parameters come last.
+- Use suspend methods for one-shot operations and non-suspend Flow methods for observation. Single-row selections return nullable entities.
+- Preserve composite key order and use stable pagination ordering.
+- Guard destructive exclusion lists: empty NOT_IN matches every row for that predicate.
+- Preserve existing schema, migrations and Room configuration. Do not introduce a separate driver solely for RoomKit.
+- Use native Room for unsupported operations; do not invent APIs or edit generated code.
+- Read the full reference before generating code. Verify compilation and relevant tests; report only results actually obtained.

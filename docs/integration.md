@@ -5,6 +5,8 @@
 ## Minimal database
 
 ```kotlin
+package com.example.todo.data
+
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import androidx.room3.Insert
@@ -46,7 +48,28 @@ val database = buildAppDatabase(AppDatabase::class, context, "app.db")
 val dao = database.todoDao()
 ```
 
-Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
+Reuse the database instance. Use application context for a long-lived database. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness. Configure Room schema export when enabled.
+
+For an isolated first exercise, use an in-memory database:
+
+```kotlin
+suspend fun runTutorial(context: android.content.Context) {
+    val database = buildInMemoryAppDatabase(AppDatabase::class, context)
+    try {
+        val dao = database.todoDao()
+        val id = dao.insert(TodoEntity(title = "Learn RoomKit"))
+        check(dao.findById(id)?.title == "Learn RoomKit")
+    } finally {
+        database.close()
+    }
+}
+```
+
+Import the factories from `com.example.todo.data` when calling them from another package. See [Getting Started](tutorial.md) for a longer example.
+
+## Existing databases
+
+Preserve table and column names, schema version, migrations and builder configuration. Do not increment the schema version solely to rewrite a DAO query. Test existing database files before adoption. RoomKit does not automatically migrate Room 2 databases to Room 3. Use Room transaction APIs for operations that must execute atomically; separate suspend calls do not automatically share a transaction.
 
 ## Entity mapping
 

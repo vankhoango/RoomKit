@@ -1,8 +1,8 @@
-# Query reference
+# Selection
 
 [README](../README.md)
 
-Examples use the TodoEntity from the README. Paste methods inside the `@RoomKitDao` interface; import `net.khoango.roomkit.*` and `kotlinx.coroutines.flow.Flow`. All RoomKit annotations are in `net.khoango.roomkit`.
+Examples use the TodoEntity defined in the Integration section. Paste methods inside the `@RoomKitDao` interface; import `net.khoango.roomkit.*` and `kotlinx.coroutines.flow.Flow`. All RoomKit annotations are in `net.khoango.roomkit`.
 
 | Annotation | One-shot result (suspend) | Observable result (non-suspend) |
 |---|---|---|
@@ -99,7 +99,7 @@ fun observeByStatus(completed: Boolean): Flow<List<TodoEntity>>
 ```
 Call: `dao.observeByStatus(false)`.
 
-### Fixed status (RC02 / SNAPSHOT only)
+### Fixed status
 
 ```kotlin
 @SelectWhere(property = "completed", value = "true")
@@ -109,13 +109,13 @@ Call: `dao.completedTodos()`.
 
 For composite keys, an entity with `@Entity(primaryKeys = ["userId", "groupId"])` and non-null `Long` and `String` key properties uses `@SelectById suspend fun find(userId: Long, groupId: String): MembershipEntity?`.
 
-## Conditions
+## Conditions and operators
 See [conditions](conditions.md) for all operators and binding rules.
 
 ## Sorting and pagination
 See [sorting and pagination](sorting-and-pagination.md).
 
 ## Constant predicates
-See [constant predicates](conditions.md#constant-predicates-rc02--local-snapshot).
+See [Conditions and operators](conditions.md) for constant predicate restrictions.
 
 For scalar results see [Count and Exists](count-and-exists.md).
