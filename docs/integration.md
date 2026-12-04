@@ -12,28 +12,30 @@ import androidx.room3.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.*
 
-@Entity(tableName = "journal_entries")
-data class JournalEntryEntity(
+@Entity(tableName = "todos")
+data class TodoEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val caption: String,
-    val note: String? = null,
+    val title: String,
+    val completed: Boolean = false,
+    val priority: Int = 0,
+    val completedAt: Long? = null,
 )
 
 @RoomKitDao
-interface JournalEntryDao {
+interface TodoDao {
     @Insert
-    suspend fun insert(entry: JournalEntryEntity): Long
+    suspend fun insert(item: TodoEntity): Long
 
     @SelectAll
-    fun observeAll(): Flow<List<JournalEntryEntity>>
+    fun observeAll(): Flow<List<TodoEntity>>
 
     @SelectById
-    suspend fun findById(id: Long): JournalEntryEntity?
+    suspend fun findById(id: Long): TodoEntity?
 }
 
-@RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
+@RoomKitDatabase(entities = [TodoEntity::class], version = 1)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun journalEntryDao(): JournalEntryDao
+    abstract fun todoDao(): TodoDao
 }
 ```
 
@@ -41,7 +43,7 @@ Build the project, then use the generated factory from the database package:
 
 ```kotlin
 val database = buildAppDatabase(AppDatabase::class, context, "app.db")
-val dao = database.journalEntryDao()
+val dao = database.todoDao()
 ```
 
 Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
@@ -76,8 +78,36 @@ val databaseModule = module {
     single<AppDatabase> {
         buildAppDatabase(AppDatabase::class, androidContext(), "app.db")
     }
-    single<JournalEntryDao> { get<AppDatabase>().journalEntryDao() }
+    single<TodoDao> { get<AppDatabase>().todoDao() }
 }
 ```
 
 Include `databaseModule` in your application's `startKoin` configuration. Koin is optional and is not a RoomKit dependency.
+
+## Koin Annotations
+
+If your app uses Koin Annotations and its compiler plugin, scan the application package rather than only the DI package. Example assumes the database and DAO are in `com.example.todo.data`.
+
+```kotlin
+package com.example.todo.di
+
+import android.content.Context
+import com.example.todo.data.AppDatabase
+import com.example.todo.data.TodoDao
+import com.example.todo.data.buildAppDatabase
+import org.koin.core.annotation.*
+
+@Module
+@Configuration
+@ComponentScan("com.example.todo")
+class AppModule {
+    @Singleton
+    fun provideDatabase(context: Context): AppDatabase =
+        buildAppDatabase(AppDatabase::class, context, "app.db")
+
+    @Singleton
+    fun provideTodoDao(database: AppDatabase): TodoDao = database.todoDao()
+}
+```
+
+Annotate the ViewModel with `@KoinViewModel` (from `org.koin.core.annotation`), supply Android context at Koin startup and ensure the configuration is loaded using the startup API supported by your Koin version. This is an integration example, not a tested Koin compatibility matrix.

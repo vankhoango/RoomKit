@@ -6,7 +6,7 @@ RoomKit is a Kotlin compile-time extension for AndroidX Room 3. Express common S
 
 ## Installation
 
-> Pre-release: the following coordinates target the planned stable 1.0.0 release. They are not a claim of Maven Central availability.
+> RC01 is published. Constant predicates require the upcoming RC02 or a current local SNAPSHOT.
 
 ```kotlin
 dependencies {
@@ -15,8 +15,8 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc01")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc01")
 }
 ```
 
@@ -27,15 +27,15 @@ See [installation](docs/installation.md) for requirements.
 **Room**
 
 ```kotlin
-@Query("SELECT * FROM journal_entries ORDER BY id DESC")
-fun observeAll(): Flow<List<JournalEntryEntity>>
+@Query("SELECT * FROM todos ORDER BY id DESC")
+fun observeAll(): Flow<List<TodoEntity>>
 ```
 
 **RoomKit**
 
 ```kotlin
 @SelectAll(orderBy = "id", descending = true)
-fun observeAll(): Flow<List<JournalEntryEntity>>
+fun observeAll(): Flow<List<TodoEntity>>
 ```
 
 Keep native Room annotations for inserts, updates and custom SQL. RoomKit does not replace Room or promise faster SQL execution.
@@ -50,28 +50,30 @@ import androidx.room3.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.*
 
-@Entity(tableName = "journal_entries")
-data class JournalEntryEntity(
+@Entity(tableName = "todos")
+data class TodoEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val caption: String,
-    val note: String? = null,
+    val title: String,
+    val completed: Boolean = false,
+    val priority: Int = 0,
+    val completedAt: Long? = null,
 )
 
 @RoomKitDao
-interface JournalEntryDao {
+interface TodoDao {
     @Insert
-    suspend fun insert(entry: JournalEntryEntity): Long
+    suspend fun insert(item: TodoEntity): Long
 
     @SelectAll
-    fun observeAll(): Flow<List<JournalEntryEntity>>
+    fun observeAll(): Flow<List<TodoEntity>>
 
     @SelectById
-    suspend fun findById(id: Long): JournalEntryEntity?
+    suspend fun findById(id: Long): TodoEntity?
 }
 
-@RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
+@RoomKitDatabase(entities = [TodoEntity::class], version = 1)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun journalEntryDao(): JournalEntryDao
+    abstract fun todoDao(): TodoDao
 }
 ```
 
@@ -79,7 +81,7 @@ Build the project, then use the generated factory from the database package:
 
 ```kotlin
 val database = buildAppDatabase(AppDatabase::class, context, "app.db")
-val dao = database.journalEntryDao()
+val dao = database.todoDao()
 ```
 
 Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
@@ -96,8 +98,13 @@ Reuse the database instance. Call suspend DAO methods from a coroutine and colle
 ## Documentation
 
 - [Integration](docs/integration.md)
-- [Queries](docs/query.md)
+- [Selection](docs/query.md)
+- [Conditions and operators](docs/conditions.md)
+- [Count and Exists](docs/count-and-exists.md)
 - [Deletion](docs/delete.md)
+- [Sorting and pagination](docs/sorting-and-pagination.md)
+- [API reference](docs/api-reference.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Limitations](docs/limitations.md)
 - [AI integration](docs/ai-integration.md) and [AI reference](llms-full.txt)
 - [Contributing](CONTRIBUTING.md)

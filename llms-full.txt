@@ -1,16 +1,14 @@
 # RoomKit — complete AI reference
 
-Source baseline: uploaded project snapshot; planned 1.0.0, not a publication claim.
-
----
+RC01 published; RC02 development API includes constant predicates.
 
 # Installation
 
-[README](../README.md)
+[README](README.md)
 
 Use an Android project with Room 3 and KSP configured, with Google Maven and Maven Central repositories available. Both Room and RoomKit processors are required. Use the same version for both RoomKit artifacts.
 
-The planned stable release coordinates are below; before publication use a locally built artifact or an actually published release candidate instead.
+RC01 is published on Maven Central. RC02 examples are marked explicitly; use a current local SNAPSHOT until RC02 is published.
 
 ```kotlin
 dependencies {
@@ -19,8 +17,8 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc01")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc01")
 }
 ```
 
@@ -28,13 +26,13 @@ The repository uses AGP 9.1.1, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.3.1, JVM 17 a
 
 RoomKit uses `androidx.room3` for native Room APIs and `net.khoango.roomkit` for its annotations. No separate SQLite driver is required by RoomKit. Keep your existing Room configuration, including schema export and migrations where applicable.
 
-Next: [integration](integration.md).
+Next: [integration](docs/integration.md).
 
 ---
 
 # Integration
 
-[README](../README.md)
+[README](README.md)
 
 ## Minimal database
 
@@ -46,28 +44,30 @@ import androidx.room3.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 import net.khoango.roomkit.*
 
-@Entity(tableName = "journal_entries")
-data class JournalEntryEntity(
+@Entity(tableName = "todos")
+data class TodoEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val caption: String,
-    val note: String? = null,
+    val title: String,
+    val completed: Boolean = false,
+    val priority: Int = 0,
+    val completedAt: Long? = null,
 )
 
 @RoomKitDao
-interface JournalEntryDao {
+interface TodoDao {
     @Insert
-    suspend fun insert(entry: JournalEntryEntity): Long
+    suspend fun insert(item: TodoEntity): Long
 
     @SelectAll
-    fun observeAll(): Flow<List<JournalEntryEntity>>
+    fun observeAll(): Flow<List<TodoEntity>>
 
     @SelectById
-    suspend fun findById(id: Long): JournalEntryEntity?
+    suspend fun findById(id: Long): TodoEntity?
 }
 
-@RoomKitDatabase(entities = [JournalEntryEntity::class], version = 1)
+@RoomKitDatabase(entities = [TodoEntity::class], version = 1)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun journalEntryDao(): JournalEntryDao
+    abstract fun todoDao(): TodoDao
 }
 ```
 
@@ -75,7 +75,7 @@ Build the project, then use the generated factory from the database package:
 
 ```kotlin
 val database = buildAppDatabase(AppDatabase::class, context, "app.db")
-val dao = database.journalEntryDao()
+val dao = database.todoDao()
 ```
 
 Reuse the database instance. Call suspend DAO methods from a coroutine and collect Flow with lifecycle awareness.
@@ -98,13 +98,59 @@ Both factories accept an optional trailing Room builder configuration lambda. Co
 
 Keep native `@Insert`, `@Update`, `@Upsert`, `@Delete`, `@Query` and `@Transaction` from `androidx.room3` where appropriate. Do not combine a RoomKit query annotation with another query annotation on the same method. Use native queries for joins, projections and custom SQL. Validate migrations on real existing schemas before switching a shipped database to RoomKit.
 
+## Koin dependency injection
+
+With Koin Android installed in the consumer app, register the original database and DAO types. Import the generated `buildAppDatabase` function from the database package.
+
+```kotlin
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.module
+
+val databaseModule = module {
+    single<AppDatabase> {
+        buildAppDatabase(AppDatabase::class, androidContext(), "app.db")
+    }
+    single<TodoDao> { get<AppDatabase>().todoDao() }
+}
+```
+
+Include `databaseModule` in your application's `startKoin` configuration. Koin is optional and is not a RoomKit dependency.
+
+## Koin Annotations
+
+If your app uses Koin Annotations and its compiler plugin, scan the application package rather than only the DI package. Example assumes the database and DAO are in `com.example.todo.data`.
+
+```kotlin
+package com.example.todo.di
+
+import android.content.Context
+import com.example.todo.data.AppDatabase
+import com.example.todo.data.TodoDao
+import com.example.todo.data.buildAppDatabase
+import org.koin.core.annotation.*
+
+@Module
+@Configuration
+@ComponentScan("com.example.todo")
+class AppModule {
+    @Singleton
+    fun provideDatabase(context: Context): AppDatabase =
+        buildAppDatabase(AppDatabase::class, context, "app.db")
+
+    @Singleton
+    fun provideTodoDao(database: AppDatabase): TodoDao = database.todoDao()
+}
+```
+
+Annotate the ViewModel with `@KoinViewModel` (from `org.koin.core.annotation`), supply Android context at Koin startup and ensure the configuration is loaded using the startup API supported by your Koin version. This is an integration example, not a tested Koin compatibility matrix.
+
 ---
 
 # Query reference
 
-[README](../README.md)
+[README](README.md)
 
-Examples use the JournalEntryEntity from the README. All RoomKit annotations are in `net.khoango.roomkit`.
+Examples use the TodoEntity from the README. Paste methods inside the `@RoomKitDao` interface; import `net.khoango.roomkit.*` and `kotlinx.coroutines.flow.Flow`. All RoomKit annotations are in `net.khoango.roomkit`.
 
 | Annotation | One-shot result (suspend) | Observable result (non-suspend) |
 |---|---|---|
@@ -117,30 +163,116 @@ Use abstract, non-generic, non-extension DAO methods and non-null parameters. En
 
 ```kotlin
 @SelectAll
-fun observeAll(): Flow<List<JournalEntryEntity>>
+fun observeAll(): Flow<List<TodoEntity>>
 
 @SelectOne(orderBy = "id", descending = true)
-suspend fun latest(): JournalEntryEntity?
+suspend fun latest(): TodoEntity?
 
 @SelectById
-suspend fun find(id: Long): JournalEntryEntity?
+suspend fun find(id: Long): TodoEntity?
 
 @SelectByIds
-suspend fun findMany(ids: List<Long>): List<JournalEntryEntity>
+suspend fun findMany(ids: List<Long>): List<TodoEntity>
 
-@SelectWhere("caption")
-fun observeCaption(caption: String): Flow<List<JournalEntryEntity>>
+@SelectWhere("title")
+fun observeCaption(title: String): Flow<List<TodoEntity>>
 
-@Count(entity = JournalEntryEntity::class)
+@Count(entity = TodoEntity::class)
 suspend fun count(): Long
 
-@Exists(entity = JournalEntryEntity::class, property = "id")
+@Exists(entity = TodoEntity::class, property = "id")
 suspend fun exists(id: Long): Boolean
 ```
 
 ## Primary keys
 
 SelectById takes one non-null parameter per primary-key component, in declared key order, with matching types. SelectByIds takes one non-null List, Set or Collection of non-null keys; only single-column keys are supported for bulk operations. Empty input matches nothing. Bulk reads do not guarantee input order.
+
+
+## Selection recipes
+
+### All rows, once
+
+```kotlin
+@SelectAll
+suspend fun getAll(): List<TodoEntity>
+```
+Call: `dao.getAll()`.
+
+### Observe all rows
+
+```kotlin
+@SelectAll
+fun observeTodos(): Flow<List<TodoEntity>>
+```
+Call: `dao.observeTodos().collect { items -> /* render items */ }`.
+
+### Find one by key
+
+```kotlin
+@SelectById
+suspend fun findById(id: Long): TodoEntity?
+```
+Call: `dao.findById(42L)`.
+
+### Find several keys
+
+```kotlin
+@SelectByIds
+suspend fun findByIds(ids: Set<Long>): List<TodoEntity>
+```
+Call: `dao.findByIds(setOf(1L, 2L))`.
+
+### Latest matching row
+
+```kotlin
+@SelectOne(property = "completed", orderBy = "id", descending = true)
+suspend fun latestByStatus(completed: Boolean): TodoEntity?
+```
+Call: `dao.latestByStatus(true)`.
+
+### Filter by status
+
+```kotlin
+@SelectWhere(property = "completed")
+suspend fun byStatus(completed: Boolean): List<TodoEntity>
+```
+Call: `dao.byStatus(true)`.
+
+### Observe matching rows
+
+```kotlin
+@SelectWhere(property = "completed")
+fun observeByStatus(completed: Boolean): Flow<List<TodoEntity>>
+```
+Call: `dao.observeByStatus(false)`.
+
+### Fixed status (RC02 / SNAPSHOT only)
+
+```kotlin
+@SelectWhere(property = "completed", value = "true")
+suspend fun completedTodos(): List<TodoEntity>
+```
+Call: `dao.completedTodos()`.
+
+For composite keys, an entity with `@Entity(primaryKeys = ["userId", "groupId"])` and non-null `Long` and `String` key properties uses `@SelectById suspend fun find(userId: Long, groupId: String): MembershipEntity?`.
+
+## Conditions
+See [conditions](docs/conditions.md) for all operators and binding rules.
+
+## Sorting and pagination
+See [sorting and pagination](docs/sorting-and-pagination.md).
+
+## Constant predicates
+See [constant predicates](docs/conditions.md#constant-predicates-rc02--local-snapshot).
+
+For scalar results see [Count and Exists](docs/count-and-exists.md).
+
+---
+
+# Conditions
+
+[README](README.md)
 
 ## Conditions
 
@@ -155,102 +287,325 @@ SelectWhere requires `property`; SelectOne, Count and Exists allow an empty prop
 | IN, NOT_IN | IN, NOT IN / List, Set or Collection of matching non-null elements |
 | IS_NULL, IS_NOT_NULL | IS NULL, IS NOT NULL / no parameter |
 
-Use persisted Kotlin property names, not SQL column names. Bind parameters in primary, AND, then OR order, skipping null-check conditions. Scalar parameters must be non-null and match the property type ignoring property nullability. OR alternatives apply to the entire primary AND group: `(primary AND extra) OR alternative`. Arbitrary nested expressions require native SQL.
+Use persisted Kotlin property names, not SQL column names. Bind parameters in primary, AND, then OR order, skipping null-check and constant conditions. Scalar parameters must be non-null and match the property type ignoring property nullability. OR alternatives apply to the entire primary AND group: `(primary AND extra) OR alternative`. Arbitrary nested expressions require native SQL.
 
 ```kotlin
-@SelectWhere("caption", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
-    or = [WhereCondition("note", WhereOperator.IS_NULL)])
-suspend fun alternatives(caption: String, minId: Long): List<JournalEntryEntity>
+@SelectWhere("title", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
+    or = [WhereCondition("completedAt", WhereOperator.IS_NULL)])
+suspend fun alternatives(title: String, minId: Long): List<TodoEntity>
 
-@SelectWhere("caption", operator = WhereOperator.IN)
-suspend fun matching(captions: List<String>): List<JournalEntryEntity>
+@SelectWhere("title", operator = WhereOperator.IN)
+suspend fun matching(titles: List<String>): List<TodoEntity>
 ```
 
 Empty IN matches nothing; empty NOT_IN matches every row for that predicate. Other conditions still apply. SQL NULL semantics remain unchanged.
 
-## Sorting and pagination
+## Constant predicates (RC02 / local SNAPSHOT)
 
-SelectAll, SelectWhere and SelectOne accept `orderBy = ""`, `descending = false`, `sort = []`. Use either single-property sorting or `sort = [SortCondition("caption"), SortCondition("id", true)]`, not both. Descending requires a property. Avoid duplicate sort columns. Without sorting, order and SelectOne row choice are unspecified.
-
-SelectAll and SelectWhere also accept `limit = -1`, `offset = 0`, `paginated = false`. -1 omits LIMIT, zero returns no rows, lower values are invalid. Positive static offset requires a static limit and sorting. Dynamic pagination requires sorting and two final non-null Int parameters (limit then offset); do not combine with static limit/offset. Validate dynamic values in the app and use a unique tie-breaker for stable pages.
+All five WHERE-based annotations and `WhereCondition` accept `value: String`. Omit it to bind a method parameter. Constants consume no parameters; dynamic conditions bind in primary, AND, OR order, followed by pagination parameters.
 
 ```kotlin
-@SelectAll(orderBy = "id", limit = 20, offset = 20)
-suspend fun secondPage(): List<JournalEntryEntity>
-
-@SelectWhere("caption", orderBy = "id", paginated = true)
-suspend fun page(caption: String, limit: Int, offset: Int): List<JournalEntryEntity>
+@SelectWhere(property = "completed", value = "true")
+suspend fun findCompletedTodos(): List<TodoEntity>
 ```
 
-SelectOne always selects at most one row. Room controls Flow invalidation; emissions are not a per-write event log.
+Boolean constants use lowercase `true` or `false` and equality/inequality only. Strings (including empty strings) are quoted and apostrophes escaped; control characters are rejected. Byte, Short, Int, Long, Float and Double constants are parsed and range checked; non-finite floating values are rejected. LIKE requires String. IN, NOT_IN, IS_NULL and IS_NOT_NULL do not accept constants. Custom types and raw SQL expressions are unsupported. The reserved NUL sentinel represents omission. Invalid constants produce RK1415. Use care with constant deletion predicates.
+
+## Operator recipes
+All methods below belong in TodoDao. Invoke suspend methods from a coroutine.
+
+### EQUAL
+
+```kotlin
+@SelectWhere(property = "completed", operator = WhereOperator.EQUAL)
+suspend fun findEqual(flag: Boolean): List<TodoEntity>
+```
+Call: `dao.findEqual(true)`.
+
+### NOT_EQUAL
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.NOT_EQUAL)
+suspend fun findNotEqual(p: Int): List<TodoEntity>
+```
+Call: `dao.findNotEqual(2)`.
+
+### GREATER_THAN
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.GREATER_THAN)
+suspend fun findGreaterThan(p: Int): List<TodoEntity>
+```
+Call: `dao.findGreaterThan(3)`.
+
+### GREATER_THAN_OR_EQUAL
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.GREATER_THAN_OR_EQUAL)
+suspend fun findGreaterThanOrEqual(p: Int): List<TodoEntity>
+```
+Call: `dao.findGreaterThanOrEqual(3)`.
+
+### LESS_THAN
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.LESS_THAN)
+suspend fun findLessThan(p: Int): List<TodoEntity>
+```
+Call: `dao.findLessThan(3)`.
+
+### LESS_THAN_OR_EQUAL
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.LESS_THAN_OR_EQUAL)
+suspend fun findLessThanOrEqual(p: Int): List<TodoEntity>
+```
+Call: `dao.findLessThanOrEqual(3)`.
+
+### LIKE
+
+```kotlin
+@SelectWhere(property = "title", operator = WhereOperator.LIKE)
+suspend fun findLike(pattern: String): List<TodoEntity>
+```
+Call: `dao.findLike("%shopping%")`.
+
+### IN
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.IN)
+suspend fun findIn(values: List<Int>): List<TodoEntity>
+```
+Call: `dao.findIn(listOf(1, 2))`.
+
+### NOT_IN
+
+```kotlin
+@SelectWhere(property = "priority", operator = WhereOperator.NOT_IN)
+suspend fun findNotIn(values: Set<Int>): List<TodoEntity>
+```
+Call: `dao.findNotIn(setOf(1, 2))`.
+
+### IS_NULL
+
+```kotlin
+@SelectWhere(property = "completedAt", operator = WhereOperator.IS_NULL)
+suspend fun findIsNull(): List<TodoEntity>
+```
+Call: `dao.findIsNull()`.
+
+### IS_NOT_NULL
+
+```kotlin
+@SelectWhere(property = "completedAt", operator = WhereOperator.IS_NOT_NULL)
+suspend fun findIsNotNull(): List<TodoEntity>
+```
+Call: `dao.findIsNotNull()`.
+
+## Mixed conditions (RC02 / SNAPSHOT)
+
+```kotlin
+@SelectWhere(
+    property = "completed", value = "false",
+    and = [WhereCondition("priority", WhereOperator.GREATER_THAN)],
+    or = [WhereCondition("title", WhereOperator.LIKE)]
+)
+suspend fun urgentOrMatching(minPriority: Int, pattern: String): List<TodoEntity>
+```
+`dao.urgentOrMatching(3, "%shopping%")` matches `(completed = 0 AND priority > 3) OR title LIKE '%shopping%'`.
+
+---
+
+# Count and Exists
+
+[README](README.md)
+
+Both require an explicit Room entity because scalar results cannot identify the table. Use `TodoEntity::class`, never `TodoDao::class`. Count returns Long (zero for no matches); Exists returns Boolean (false for no matches). Use suspend for one-shot results or non-suspend Flow for observation.
+
+## Count all
+
+```kotlin
+@Count(TodoEntity::class)
+suspend fun countAll(): Long
+```
+Call: `dao.countAll()`.
+
+## Observe count
+
+```kotlin
+@Count(TodoEntity::class)
+fun observeCount(): Flow<Long>
+```
+Call: `dao.observeCount()`.
+
+## Count by status
+
+```kotlin
+@Count(entity = TodoEntity::class, property = "completed")
+suspend fun countByStatus(completed: Boolean): Long
+```
+Call: `dao.countByStatus(true)`.
+
+## Count completed (RC02 / SNAPSHOT)
+
+```kotlin
+@Count(entity = TodoEntity::class, property = "completed", value = "true")
+suspend fun countCompleted(): Long
+```
+Call: `dao.countCompleted()`.
+
+## Any rows
+
+```kotlin
+@Exists(TodoEntity::class)
+suspend fun hasItems(): Boolean
+```
+Call: `dao.hasItems()`.
+
+## Check key
+
+```kotlin
+@Exists(entity = TodoEntity::class, property = "id")
+suspend fun existsById(id: Long): Boolean
+```
+Call: `dao.existsById(42L)`.
+
+## Observe existence
+
+```kotlin
+@Exists(TodoEntity::class)
+fun observeHasItems(): Flow<Boolean>
+```
+Call: `dao.observeHasItems()`.
+
+## Fixed status (RC02 / SNAPSHOT)
+
+```kotlin
+@Exists(entity = TodoEntity::class, property = "completed", value = "false")
+fun observeHasPending(): Flow<Boolean>
+```
+Call: `dao.observeHasPending()`.
+
+Both support [conditions](docs/conditions.md). Without a property, omit conditions and parameters.
 
 ---
 
 # Delete reference
 
-[README](../README.md)
+[README](README.md)
 
 All four annotations require explicit `entity` and an abstract suspend method returning Int (affected rows) or Unit. No Flow deletion methods.
 
 ```kotlin
-@DeleteAll(entity = JournalEntryEntity::class)
+@DeleteAll(entity = TodoEntity::class)
 suspend fun clear(): Int
 
-@DeleteById(entity = JournalEntryEntity::class)
+@DeleteById(entity = TodoEntity::class)
 suspend fun remove(id: Long): Int
 
-@DeleteByIds(entity = JournalEntryEntity::class)
+@DeleteByIds(entity = TodoEntity::class)
 suspend fun removeMany(ids: List<Long>): Int
 
-@DeleteWhere(entity = JournalEntryEntity::class, property = "caption")
-suspend fun removeCaption(caption: String): Int
+@DeleteWhere(entity = TodoEntity::class, property = "title")
+suspend fun removeCaption(title: String): Int
 ```
 
-DeleteAll takes no parameters and deletes every row in one table, not the schema. DeleteById supports single and composite keys with exact non-null parameter types in key order. DeleteByIds supports single-column keys only, using List, Set or Collection of non-null keys; empty input deletes nothing. DeleteWhere requires a nonblank property and follows the [condition rules](query.md#conditions).
+DeleteAll takes no parameters and deletes every row in one table, not the schema. DeleteById supports single and composite keys with exact non-null parameter types in key order. DeleteByIds supports single-column keys only, using List, Set or Collection of non-null keys; empty input deletes nothing. DeleteWhere requires a nonblank property and follows the [condition rules](docs/conditions.md).
 
 **Destructive operations:** an empty NOT_IN collection matches every row for that predicate. If no other condition restricts the deletion, every row is deleted. Guard exclusion lists at the application boundary when this is not intended. Use native Room Delete for entity objects and native Query for more complex SQL. Room and SQLite govern transactions, cascades and triggers; affected-row counts are not a count of all cascaded changes.
 
+
+## Practical deletion recipes
+
+### Delete entity (native Room)
+
+```kotlin
+@Delete
+suspend fun delete(item: TodoEntity)
+```
+Call: `dao.delete(item)`.
+
+### Delete completed by parameter
+
+```kotlin
+@DeleteWhere(entity = TodoEntity::class, property = "completed")
+suspend fun deleteByStatus(completed: Boolean): Int
+```
+Call: `dao.deleteByStatus(true)`.
+
+### Delete completed (RC02 / SNAPSHOT)
+
+```kotlin
+@DeleteWhere(entity = TodoEntity::class, property = "completed", value = "true")
+suspend fun deleteCompleted(): Int
+```
+Call: `dao.deleteCompleted()`.
+
+### Delete selected priorities
+
+```kotlin
+@DeleteWhere(entity = TodoEntity::class, property = "priority", operator = WhereOperator.IN)
+suspend fun deletePriorities(priorities: List<Int>): Int
+```
+Call: `dao.deletePriorities(listOf(1, 2))`.
+
+### Delete except retained IDs
+
+```kotlin
+@DeleteWhere(entity = TodoEntity::class, property = "id", operator = WhereOperator.NOT_IN)
+suspend fun deleteExcept(ids: List<Long>): Int
+```
+Call: `if (ids.isNotEmpty()) dao.deleteExcept(ids)`.
+
+`dao.remove(42L)` deletes one key; `dao.removeMany(listOf(1L, 2L))` deletes matching keys; `dao.clear()` deletes every row. Confirm destructive actions in the app.
+
 ---
 
-# Limitations
+# Sorting and pagination
 
-[README](../README.md)
+[README](README.md)
 
-RoomKit targets Room 3 and common full-entity SELECT, scalar count/existence and DELETE queries. Use native Room for joins, projections, arbitrary expressions, dynamic sort columns, PagingSource and other unsupported convenience operations.
+## Sorting and pagination
 
-- Use supported persisted properties; embedded, relation, ignored, transient and non-backed properties are not general RoomKit filter targets. Avoid identifiers containing backticks.
-- Property names in annotations are strings and may need updating after refactoring.
-- Composite keys work for single-row key operations, not bulk key collections. Same-type key parameters must be supplied in declared order.
-- Collection queries do not automatically batch large inputs. Respect SQLite binding limits.
-- Pagination is LIMIT/OFFSET, not Paging 3 integration. Stable ordering requires a tie-breaker.
-- RoomKit does not replace schema migrations, transaction design or application authorization. Test existing database migrations before adoption.
-- No independent runtime engine or performance improvement is promised. Compatibility beyond the documented project baseline requires testing.
+SelectAll, SelectWhere and SelectOne accept `orderBy = ""`, `descending = false`, `sort = []`. Use either single-property sorting or `sort = [SortCondition("title"), SortCondition("id", true)]`, not both. Descending requires a property. Avoid duplicate sort columns. Without sorting, order and SelectOne row choice are unspecified.
+
+SelectAll and SelectWhere also accept `limit = -1`, `offset = 0`, `paginated = false`. -1 omits LIMIT, zero returns no rows, lower values are invalid. Positive static offset requires a static limit and sorting. Dynamic pagination requires sorting and two final non-null Int parameters (limit then offset); do not combine with static limit/offset. Validate dynamic values in the app and use a unique tie-breaker for stable pages.
+
+```kotlin
+@SelectAll(orderBy = "id", limit = 20, offset = 20)
+suspend fun secondPage(): List<TodoEntity>
+
+@SelectWhere("title", orderBy = "id", paginated = true)
+suspend fun page(title: String, limit: Int, offset: Int): List<TodoEntity>
+```
+
+SelectOne always selects at most one row. Room controls Flow invalidation; emissions are not a per-write event log.
+
+
+## Multiple columns
+
+```kotlin
+@SelectAll(sort = [SortCondition("priority", true), SortCondition("id")])
+fun observeSorted(): Flow<List<TodoEntity>>
+```
+
+## Dynamic page
+
+```kotlin
+@SelectAll(orderBy = "id", paginated = true)
+suspend fun pageAll(limit: Int, offset: Int): List<TodoEntity>
+```
+Call `dao.pageAll(20, 40)` for the third page. Offset is a row count, not a page number.
 
 ---
 
-# AI integration guide
+# API reference
 
-[README](../README.md) · [Complete reference](../llms-full.txt)
+[README](README.md)
 
-When generating or editing an Android app, first inspect its Room version, Gradle configuration, entities and existing database. Use RoomKit only when the project targets Room 3 and the requested artifact version is available. Do not silently migrate Room 2 projects or introduce a SQLite driver.
+These declarations are from the RC02 development source. `value` is absent in RC01. See [queries](docs/query.md), [scalar queries](docs/count-and-exists.md), [deletion](docs/delete.md), [conditions](docs/conditions.md), [sorting](docs/sorting-and-pagination.md) and [integration](docs/integration.md) for usage and restrictions.
 
-Give the assistant the complete reference, then specify entity definitions, DAO operations, expected return types, ordering, pagination and deletion safety requirements. Ask it to retain native Room operations when RoomKit cannot express the intent.
-
-Suggested instruction:
-
-> Use Room 3 and RoomKit according to the supplied llms-full.txt. Preserve the existing schema and Room configuration. Generate only supported annotations and original DAO/database types. Use Kotlin property names in conditions, bind parameters in primary/AND/OR order and guard destructive exclusion lists. Use native Room Query for unsupported SQL. Build with both KSP processors and fix actual compiler diagnostics. Do not claim a successful build unless it ran.
-
-Review generated changes for correct imports (`androidx.room3`, `net.khoango.roomkit`), matching artifact versions, nullable single-row results, suspend versus Flow signatures, key order, and stable pagination. Check that generated factory imports come from the database package. Do not edit generated code or invent annotation arguments.
-
-For evaluation, see [comparison protocol](evaluation.md).
-
----
-
-# Exact public annotation declarations
-
-Each block is a separate source file in net.khoango.roomkit.
-
-## Count.kt
+## Count
 
 ```kotlin
 package net.khoango.roomkit
@@ -271,11 +626,12 @@ public annotation class Count(
     val operator: WhereOperator = WhereOperator.EQUAL,
     val and: Array<WhereCondition> = [],
     val or: Array<WhereCondition> = [],
+    /** Constant predicate literal; omitted values bind a method parameter. */
     val value: String = "\u0000",
 )
 ```
 
-## DeleteAll.kt
+## DeleteAll
 
 ```kotlin
 package net.khoango.roomkit
@@ -291,7 +647,7 @@ import kotlin.reflect.KClass
 public annotation class DeleteAll(val entity: KClass<*>)
 ```
 
-## DeleteById.kt
+## DeleteById
 
 ```kotlin
 package net.khoango.roomkit
@@ -307,7 +663,7 @@ import kotlin.reflect.KClass
 public annotation class DeleteById(val entity: KClass<*>)
 ```
 
-## DeleteByIds.kt
+## DeleteByIds
 
 ```kotlin
 package net.khoango.roomkit
@@ -321,7 +677,7 @@ import kotlin.reflect.KClass
 public annotation class DeleteByIds(val entity: KClass<*>)
 ```
 
-## DeleteWhere.kt
+## DeleteWhere
 
 ```kotlin
 package net.khoango.roomkit
@@ -341,11 +697,12 @@ public annotation class DeleteWhere(
     val operator: WhereOperator = WhereOperator.EQUAL,
     val and: Array<WhereCondition> = [],
     val or: Array<WhereCondition> = [],
+    /** Constant predicate literal; omitted values bind a method parameter. */
     val value: String = "\u0000",
 )
 ```
 
-## Exists.kt
+## Exists
 
 ```kotlin
 package net.khoango.roomkit
@@ -366,11 +723,12 @@ public annotation class Exists(
     val operator: WhereOperator = WhereOperator.EQUAL,
     val and: Array<WhereCondition> = [],
     val or: Array<WhereCondition> = [],
+    /** Constant predicate literal; omitted values bind a method parameter. */
     val value: String = "\u0000",
 )
 ```
 
-## RoomKitDao.kt
+## RoomKitDao
 
 ```kotlin
 package net.khoango.roomkit
@@ -387,7 +745,7 @@ package net.khoango.roomkit
 public annotation class RoomKitDao
 ```
 
-## RoomKitDatabase.kt
+## RoomKitDatabase
 
 ```kotlin
 package net.khoango.roomkit
@@ -414,7 +772,7 @@ public annotation class RoomKitDatabase(
 )
 ```
 
-## SelectAll.kt
+## SelectAll
 
 ```kotlin
 package net.khoango.roomkit
@@ -432,7 +790,7 @@ public annotation class SelectAll(
 )
 ```
 
-## SelectById.kt
+## SelectById
 
 ```kotlin
 package net.khoango.roomkit
@@ -444,7 +802,7 @@ package net.khoango.roomkit
 public annotation class SelectById
 ```
 
-## SelectByIds.kt
+## SelectByIds
 
 ```kotlin
 package net.khoango.roomkit
@@ -455,7 +813,7 @@ package net.khoango.roomkit
 public annotation class SelectByIds
 ```
 
-## SelectOne.kt
+## SelectOne
 
 ```kotlin
 package net.khoango.roomkit
@@ -473,11 +831,12 @@ public annotation class SelectOne(
     val descending: Boolean = false,
     val or: Array<WhereCondition> = [],
     val sort: Array<SortCondition> = [],
+    /** Constant predicate literal; omitted values bind a method parameter. */
     val value: String = "\u0000",
 )
 ```
 
-## SelectWhere.kt
+## SelectWhere
 
 ```kotlin
 package net.khoango.roomkit
@@ -498,11 +857,12 @@ public annotation class SelectWhere(
     val sort: Array<SortCondition> = [],
     val offset: Int = 0,
     val paginated: Boolean = false,
+    /** Constant predicate literal; omitted values bind a method parameter. */
     val value: String = "\u0000",
 )
 ```
 
-## SortCondition.kt
+## SortCondition
 
 ```kotlin
 package net.khoango.roomkit
@@ -514,7 +874,7 @@ package net.khoango.roomkit
 public annotation class SortCondition(val property: String, val descending: Boolean = false)
 ```
 
-## WhereCondition.kt
+## WhereCondition
 
 ```kotlin
 package net.khoango.roomkit
@@ -525,11 +885,12 @@ package net.khoango.roomkit
 public annotation class WhereCondition(
     val property: String,
     val operator: WhereOperator = WhereOperator.EQUAL,
+    /** Constant predicate literal; omitted values bind a method parameter. */
     val value: String = "\u0000",
 )
 ```
 
-## WhereOperator.kt
+## WhereOperator
 
 ```kotlin
 package net.khoango.roomkit
@@ -545,13 +906,56 @@ public enum class WhereOperator {
 }
 ```
 
-## Constant predicates (planned 1.0.0-rc02)
+---
 
-All five WHERE-based annotations and `WhereCondition` accept `value: String`. Omit it to bind a method parameter. Constants consume no parameters; dynamic conditions bind in primary, AND, OR order, followed by pagination parameters.
+# Troubleshooting
 
-```kotlin
-@SelectWhere(property = "completed", value = "true")
-suspend fun findCompletedTodos(): List<TodoEntity>
-```
+[README](README.md)
 
-Boolean constants use lowercase `true` or `false` and equality/inequality only. Strings (including empty strings) are quoted and apostrophes escaped; control characters are rejected. Byte, Short, Int, Long, Float and Double constants are parsed and range checked; non-finite floating values are rejected. LIKE requires String. IN, NOT_IN, IS_NULL and IS_NOT_NULL do not accept constants. Custom types and raw SQL expressions are unsupported. The reserved NUL sentinel represents omission. Invalid constants produce RK1415. Use care with constant deletion predicates.
+| Symptom | Action |
+|---|---|
+| RK1507: Count requires a Room entity | Pass `TodoEntity::class`, not `TodoDao::class`; check `androidx.room3.Entity`. |
+| RK1415 | Check constant type, operator and literal; see [conditions](docs/conditions.md). |
+| Unresolved buildAppDatabase | Fix earlier KSP errors first; check both processors and import from database package. |
+| Kotlin metadata 2.4 vs compiler 2.2 | Use a compatible compiler (baseline 2.4.21); check actual AGP Kotlin compiler selection. Do not suppress metadata checks. |
+| Schema export warning | Configure Room schema export or deliberately disable export for disposable tests. |
+| KOIN-D002 | Register ViewModel, check component scan scope and loaded modules. This is a Koin diagnostic. |
+
+RC01 does not support `value`; use parameter binding or a current SNAPSHOT.
+
+---
+
+# Limitations
+
+[README](README.md)
+
+RoomKit targets Room 3 and common full-entity SELECT, scalar count/existence and DELETE queries. Use native Room for joins, projections, arbitrary expressions, dynamic sort columns, PagingSource and other unsupported convenience operations.
+
+- Use supported persisted properties; embedded, relation, ignored, transient and non-backed properties are not general RoomKit filter targets. Avoid identifiers containing backticks.
+- Property names in annotations are strings and may need updating after refactoring.
+- Composite keys work for single-row key operations, not bulk key collections. Same-type key parameters must be supplied in declared order.
+- Collection queries do not automatically batch large inputs. Respect SQLite binding limits.
+- Pagination is LIMIT/OFFSET, not Paging 3 integration. Stable ordering requires a tie-breaker.
+- RoomKit does not replace schema migrations, transaction design or application authorization. Test existing database migrations before adoption.
+- No independent runtime engine or performance improvement is promised. Compatibility beyond the documented project baseline requires testing.
+
+---
+
+# AI integration guide
+
+[README](README.md) · [Complete reference](llms-full.txt)
+
+When generating or editing an Android app, first inspect its Room version, Gradle configuration, entities and existing database. Use RoomKit only when the project targets Room 3 and the requested artifact version is available. Do not silently migrate Room 2 projects or introduce a SQLite driver.
+
+Give the assistant the complete reference, then specify entity definitions, DAO operations, expected return types, ordering, pagination and deletion safety requirements. Ask it to retain native Room operations when RoomKit cannot express the intent.
+
+Suggested instruction:
+
+> Use Room 3 and RoomKit according to the supplied llms-full.txt. Preserve the existing schema and Room configuration. Generate only supported annotations and original DAO/database types. Use Kotlin property names in conditions, bind parameters in primary/AND/OR order and guard destructive exclusion lists. Use native Room Query for unsupported SQL. Build with both KSP processors and fix actual compiler diagnostics. Do not claim a successful build unless it ran.
+
+Review generated changes for correct imports (`androidx.room3`, `net.khoango.roomkit`), matching artifact versions, nullable single-row results, suspend versus Flow signatures, key order, and stable pagination. Check that generated factory imports come from the database package. Do not edit generated code or invent annotation arguments.
+
+For evaluation, see [comparison protocol](docs/evaluation.md).
+
+
+Use [API reference](docs/api-reference.md) for exact signatures, [conditions](docs/conditions.md) for literals and operators, and [troubleshooting](docs/troubleshooting.md) for diagnostics. RC01 lacks constant predicates. Never pass a DAO class to Count, Exists or deletion annotations.

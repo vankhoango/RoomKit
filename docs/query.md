@@ -2,7 +2,7 @@
 
 [README](../README.md)
 
-Examples use the JournalEntryEntity from the README. All RoomKit annotations are in `net.khoango.roomkit`.
+Examples use the TodoEntity from the README. Paste methods inside the `@RoomKitDao` interface; import `net.khoango.roomkit.*` and `kotlinx.coroutines.flow.Flow`. All RoomKit annotations are in `net.khoango.roomkit`.
 
 | Annotation | One-shot result (suspend) | Observable result (non-suspend) |
 |---|---|---|
@@ -15,24 +15,24 @@ Use abstract, non-generic, non-extension DAO methods and non-null parameters. En
 
 ```kotlin
 @SelectAll
-fun observeAll(): Flow<List<JournalEntryEntity>>
+fun observeAll(): Flow<List<TodoEntity>>
 
 @SelectOne(orderBy = "id", descending = true)
-suspend fun latest(): JournalEntryEntity?
+suspend fun latest(): TodoEntity?
 
 @SelectById
-suspend fun find(id: Long): JournalEntryEntity?
+suspend fun find(id: Long): TodoEntity?
 
 @SelectByIds
-suspend fun findMany(ids: List<Long>): List<JournalEntryEntity>
+suspend fun findMany(ids: List<Long>): List<TodoEntity>
 
-@SelectWhere("caption")
-fun observeCaption(caption: String): Flow<List<JournalEntryEntity>>
+@SelectWhere("title")
+fun observeCaption(title: String): Flow<List<TodoEntity>>
 
-@Count(entity = JournalEntryEntity::class)
+@Count(entity = TodoEntity::class)
 suspend fun count(): Long
 
-@Exists(entity = JournalEntryEntity::class, property = "id")
+@Exists(entity = TodoEntity::class, property = "id")
 suspend fun exists(id: Long): Boolean
 ```
 
@@ -40,55 +40,82 @@ suspend fun exists(id: Long): Boolean
 
 SelectById takes one non-null parameter per primary-key component, in declared key order, with matching types. SelectByIds takes one non-null List, Set or Collection of non-null keys; only single-column keys are supported for bulk operations. Empty input matches nothing. Bulk reads do not guarantee input order.
 
-## Conditions
 
-SelectWhere requires `property`; SelectOne, Count and Exists allow an empty property for unfiltered queries (no conditions or filter parameters). DeleteWhere requires a property. All five accept `operator = EQUAL`, `and = []`, `or = []`.
+## Selection recipes
 
-| WhereOperator | SQL / parameter |
-|---|---|
-| EQUAL, NOT_EQUAL | =, != / matching property type |
-| GREATER_THAN, GREATER_THAN_OR_EQUAL | >, >= / matching property type |
-| LESS_THAN, LESS_THAN_OR_EQUAL | <, <= / matching property type |
-| LIKE | LIKE / String pattern with caller-supplied wildcards |
-| IN, NOT_IN | IN, NOT IN / List, Set or Collection of matching non-null elements |
-| IS_NULL, IS_NOT_NULL | IS NULL, IS NOT NULL / no parameter |
-
-Use persisted Kotlin property names, not SQL column names. Bind parameters in primary, AND, then OR order, skipping null-check conditions. Scalar parameters must be non-null and match the property type ignoring property nullability. OR alternatives apply to the entire primary AND group: `(primary AND extra) OR alternative`. Arbitrary nested expressions require native SQL.
+### All rows, once
 
 ```kotlin
-@SelectWhere("caption", and = [WhereCondition("id", WhereOperator.GREATER_THAN)],
-    or = [WhereCondition("note", WhereOperator.IS_NULL)])
-suspend fun alternatives(caption: String, minId: Long): List<JournalEntryEntity>
-
-@SelectWhere("caption", operator = WhereOperator.IN)
-suspend fun matching(captions: List<String>): List<JournalEntryEntity>
+@SelectAll
+suspend fun getAll(): List<TodoEntity>
 ```
+Call: `dao.getAll()`.
 
-Empty IN matches nothing; empty NOT_IN matches every row for that predicate. Other conditions still apply. SQL NULL semantics remain unchanged.
-
-## Sorting and pagination
-
-SelectAll, SelectWhere and SelectOne accept `orderBy = ""`, `descending = false`, `sort = []`. Use either single-property sorting or `sort = [SortCondition("caption"), SortCondition("id", true)]`, not both. Descending requires a property. Avoid duplicate sort columns. Without sorting, order and SelectOne row choice are unspecified.
-
-SelectAll and SelectWhere also accept `limit = -1`, `offset = 0`, `paginated = false`. -1 omits LIMIT, zero returns no rows, lower values are invalid. Positive static offset requires a static limit and sorting. Dynamic pagination requires sorting and two final non-null Int parameters (limit then offset); do not combine with static limit/offset. Validate dynamic values in the app and use a unique tie-breaker for stable pages.
+### Observe all rows
 
 ```kotlin
-@SelectAll(orderBy = "id", limit = 20, offset = 20)
-suspend fun secondPage(): List<JournalEntryEntity>
-
-@SelectWhere("caption", orderBy = "id", paginated = true)
-suspend fun page(caption: String, limit: Int, offset: Int): List<JournalEntryEntity>
+@SelectAll
+fun observeTodos(): Flow<List<TodoEntity>>
 ```
+Call: `dao.observeTodos().collect { items -> /* render items */ }`.
 
-SelectOne always selects at most one row. Room controls Flow invalidation; emissions are not a per-write event log.
+### Find one by key
 
-## Constant predicates (planned 1.0.0-rc02)
+```kotlin
+@SelectById
+suspend fun findById(id: Long): TodoEntity?
+```
+Call: `dao.findById(42L)`.
 
-All five WHERE-based annotations and `WhereCondition` accept `value: String`. Omit it to bind a method parameter. Constants consume no parameters; dynamic conditions bind in primary, AND, OR order, followed by pagination parameters.
+### Find several keys
+
+```kotlin
+@SelectByIds
+suspend fun findByIds(ids: Set<Long>): List<TodoEntity>
+```
+Call: `dao.findByIds(setOf(1L, 2L))`.
+
+### Latest matching row
+
+```kotlin
+@SelectOne(property = "completed", orderBy = "id", descending = true)
+suspend fun latestByStatus(completed: Boolean): TodoEntity?
+```
+Call: `dao.latestByStatus(true)`.
+
+### Filter by status
+
+```kotlin
+@SelectWhere(property = "completed")
+suspend fun byStatus(completed: Boolean): List<TodoEntity>
+```
+Call: `dao.byStatus(true)`.
+
+### Observe matching rows
+
+```kotlin
+@SelectWhere(property = "completed")
+fun observeByStatus(completed: Boolean): Flow<List<TodoEntity>>
+```
+Call: `dao.observeByStatus(false)`.
+
+### Fixed status (RC02 / SNAPSHOT only)
 
 ```kotlin
 @SelectWhere(property = "completed", value = "true")
-suspend fun findCompletedTodos(): List<TodoEntity>
+suspend fun completedTodos(): List<TodoEntity>
 ```
+Call: `dao.completedTodos()`.
 
-Boolean constants use lowercase `true` or `false` and equality/inequality only. Strings (including empty strings) are quoted and apostrophes escaped; control characters are rejected. Byte, Short, Int, Long, Float and Double constants are parsed and range checked; non-finite floating values are rejected. LIKE requires String. IN, NOT_IN, IS_NULL and IS_NOT_NULL do not accept constants. Custom types and raw SQL expressions are unsupported. The reserved NUL sentinel represents omission. Invalid constants produce RK1415. Use care with constant deletion predicates.
+For composite keys, an entity with `@Entity(primaryKeys = ["userId", "groupId"])` and non-null `Long` and `String` key properties uses `@SelectById suspend fun find(userId: Long, groupId: String): MembershipEntity?`.
+
+## Conditions
+See [conditions](conditions.md) for all operators and binding rules.
+
+## Sorting and pagination
+See [sorting and pagination](sorting-and-pagination.md).
+
+## Constant predicates
+See [constant predicates](conditions.md#constant-predicates-rc02--local-snapshot).
+
+For scalar results see [Count and Exists](count-and-exists.md).
