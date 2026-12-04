@@ -6,7 +6,7 @@ RoomKit is a Kotlin compile-time extension for AndroidX Room 3. Express common S
 
 ## Installation
 
-> RC01 is published. Constant predicates require the upcoming RC02 or a current local SNAPSHOT.
+> This guide targets RC02. Until its Maven Central deployment is published, use RC01 (without constant predicates) or a current local SNAPSHOT.
 
 ```kotlin
 dependencies {
@@ -15,8 +15,8 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc01")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc01")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc02")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc02")
 }
 ```
 

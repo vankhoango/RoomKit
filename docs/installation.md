@@ -4,7 +4,7 @@
 
 Use an Android project with Room 3 and KSP configured, with Google Maven and Maven Central repositories available. Both Room and RoomKit processors are required. Use the same version for both RoomKit artifacts.
 
-RC01 is published on Maven Central. RC02 examples are marked explicitly; use a current local SNAPSHOT until RC02 is published.
+This guide targets RC02. Use the coordinates below after its Maven Central deployment is published; until then use RC01 (without constant predicates) or a current local SNAPSHOT.
 
 ```kotlin
 dependencies {
@@ -13,12 +13,12 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc01")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc01")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc02")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc02")
 }
 ```
 
-The repository uses AGP 9.1.1, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.3.1, JVM 17 and Room 3.0.3. The sample targets Android API 37 and supports minSdk 23. These are the project baseline, not a universal compatibility matrix.
+The repository uses AGP 9.1.1, Kotlin 2.4.21, KSP 2.3.14, Gradle 9.3.1, JVM 17 and Room 3.0.3. The sample targets Android API 37 and supports minSdk 23. These are the project baseline, not a universal compatibility matrix. The published runtime uses Kotlin 2.4 metadata; Kotlin 2.2 consumers cannot read it. Use Kotlin 2.4.21 as the baseline and ensure the actual compiler selected by AGP is compatible. Older compiler support is not established.
 
 RoomKit uses `androidx.room3` for native Room APIs and `net.khoango.roomkit` for its annotations. No separate SQLite driver is required by RoomKit. Keep your existing Room configuration, including schema export and migrations where applicable.
 

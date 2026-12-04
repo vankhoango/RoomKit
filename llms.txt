@@ -2,7 +2,7 @@
 
 > Kotlin compile-time extension for AndroidX Room 3. Write the intent. Let RoomKit generate the SQL.
 
-RoomKit generates common SELECT and DELETE queries through KSP. Keep native Room APIs for other operations. RC01 is published; RC02 constant predicates are development features until release.
+RoomKit generates common SELECT and DELETE queries through KSP. Keep native Room APIs for other operations. This reference targets RC02; RC01 does not support constant predicates.
 
 ## Documentation
 
