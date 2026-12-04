@@ -34,18 +34,33 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Detect documentation-only changes
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/ci-docs.py scope
+
+      - name: Validate documentation
+        run: python3 scripts/ci-docs.py validate
 
       # --------------------------------------------
       # Docker environment
       # --------------------------------------------
 
       - name: Verify Docker environment
+        if: steps.scope.outputs.docs_only == 'false'
         run: |
           docker version
           docker compose version
           docker info
 
       - name: Validate Compose configuration
+        if: steps.scope.outputs.docs_only == 'false'
         run: docker compose config --quiet
 
       # --------------------------------------------
@@ -53,6 +68,7 @@ jobs:
       # --------------------------------------------
 
       - name: Build RoomKit CI image
+        if: steps.scope.outputs.docs_only == 'false'
         run: docker compose --progress plain build ci
 
       # --------------------------------------------
@@ -60,6 +76,7 @@ jobs:
       # --------------------------------------------
 
       - name: Run RoomKit CI
+        if: steps.scope.outputs.docs_only == 'false'
         run: docker compose run --rm -T ci
 
       # --------------------------------------------
@@ -67,7 +84,7 @@ jobs:
       # --------------------------------------------
 
       - name: Normalize artifact permissions
-        if: always()
+        if: always() && steps.scope.outputs.docs_only == 'false'
         run: |
           if [ -d artifacts ]; then
             sudo chown -R "$(id -u):$(id -g)" artifacts
@@ -79,7 +96,7 @@ jobs:
       # --------------------------------------------
 
       - name: Upload compiler reports
-        if: always()
+        if: always() && steps.scope.outputs.docs_only == 'false'
         uses: actions/upload-artifact@v6
         with:
           name: compiler-reports
@@ -92,7 +109,7 @@ jobs:
       # --------------------------------------------
 
       - name: Upload Android build outputs
-        if: always()
+        if: always() && steps.scope.outputs.docs_only == 'false'
         uses: actions/upload-artifact@v6
         with:
           name: android-build-outputs
@@ -105,8 +122,8 @@ jobs:
       # --------------------------------------------
 
       - name: Upload local Maven repository
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: always() && steps.scope.outputs.docs_only == 'false'
+        uses: actions/upload-artifact@v6
         with:
           name: local-maven-repository
           path: artifacts/publication/
@@ -118,7 +135,7 @@ jobs:
       # --------------------------------------------
 
       - name: Clean Docker resources
-        if: always()
+        if: always() && steps.scope.outputs.docs_only == 'false'
         run: |
           docker compose down \
             --rmi all \

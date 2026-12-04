@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased — 1.0.0-rc02
+## 1.0.0-rc02
 
 - Add typed constant WHERE predicates.
 - Expand practical API documentation, Koin integration and AI reference.
+- Add documentation-aware PR validation and update artifact upload actions.
+- Document the Kotlin 2.4 compiler baseline.
 
 
 ## 1.0.0-rc01
