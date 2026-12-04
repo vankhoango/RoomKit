@@ -4,7 +4,7 @@
 
 Use an Android project with Room 3 and KSP configured, with Google Maven and Maven Central repositories available. Both Room and RoomKit processors are required. Use the same version for both RoomKit artifacts.
 
-The planned stable release coordinates are below; before publication use a locally built artifact or an actually published release candidate instead.
+RC01 is published on Maven Central. RC02 examples are marked explicitly; use a current local SNAPSHOT until RC02 is published.
 
 ```kotlin
 dependencies {
@@ -13,8 +13,8 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
 
     // RoomKit
-    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0")
-    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0")
+    implementation("net.khoango.roomkit:roomkit-runtime:1.0.0-rc01")
+    ksp("net.khoango.roomkit:roomkit-compiler:1.0.0-rc01")
 }
 ```
 
