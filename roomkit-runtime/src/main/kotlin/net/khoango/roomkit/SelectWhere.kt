@@ -16,4 +16,6 @@ public annotation class SelectWhere(
     val sort: Array<SortCondition> = [],
     val offset: Int = 0,
     val paginated: Boolean = false,
+    /** Constant predicate literal; omitted values bind a method parameter. */
+    val value: String = "\u0000",
 )

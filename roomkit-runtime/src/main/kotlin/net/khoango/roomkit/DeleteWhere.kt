@@ -15,4 +15,6 @@ public annotation class DeleteWhere(
     val operator: WhereOperator = WhereOperator.EQUAL,
     val and: Array<WhereCondition> = [],
     val or: Array<WhereCondition> = [],
+    /** Constant predicate literal; omitted values bind a method parameter. */
+    val value: String = "\u0000",
 )

@@ -13,4 +13,6 @@ public annotation class SelectOne(
     val descending: Boolean = false,
     val or: Array<WhereCondition> = [],
     val sort: Array<SortCondition> = [],
+    /** Constant predicate literal; omitted values bind a method parameter. */
+    val value: String = "\u0000",
 )

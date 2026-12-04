@@ -6,4 +6,6 @@ package net.khoango.roomkit
 public annotation class WhereCondition(
     val property: String,
     val operator: WhereOperator = WhereOperator.EQUAL,
+    /** Constant predicate literal; omitted values bind a method parameter. */
+    val value: String = "\u0000",
 )
