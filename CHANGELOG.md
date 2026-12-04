@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 1.0.0-rc02
+
+- Add typed constant WHERE predicates and Koin integration guidance.
+
+
 ## Unreleased — planned 1.0.0
 
 - Room 3 integration with generated persistent and in-memory database factories.

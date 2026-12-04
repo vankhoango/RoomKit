@@ -56,8 +56,10 @@ internal class WhereResolver(
         val property = args["property"] as? String ?: return fail(DiagnosticCode.WHERE_RESOLVER_01, "requires a property.")
         val extras = (args["and"] as? List<*>).orEmpty()
         val alternatives = (args["or"] as? List<*>).orEmpty()
+        fun constant(condition: Map<String, Any?>): String? =
+            (condition["value"] as? String)?.takeUnless { it == "\u0000" }
         if (property.isEmpty() && allowEmpty) {
-            if (extras.isNotEmpty() || alternatives.isNotEmpty() || !MethodValidator.hasParameterCount(method, 0) ||
+            if (constant(args) != null || extras.isNotEmpty() || alternatives.isNotEmpty() || !MethodValidator.hasParameterCount(method, 0) ||
                 (args["operator"] != null && operator(args["operator"]) != "=")) {
                 return fail(DiagnosticCode.WHERE_RESOLVER_02, "unfiltered queries require no conditions or parameters.")
             }
@@ -78,7 +80,7 @@ internal class WhereResolver(
                 ?: return fail(DiagnosticCode.WHERE_RESOLVER_07, "unsupported operator: ${condition["operator"]}.")
         }
         fun parameterless(op: String) = op == "IS NULL" || op == "IS NOT NULL"
-        if (!MethodValidator.hasParameterCount(method, operators.count { !parameterless(it) } + trailingParameters)) {
+        if (!MethodValidator.hasParameterCount(method, operators.indices.count { !parameterless(operators[it]) && constant(conditions[it]) == null } + trailingParameters)) {
             return fail(DiagnosticCode.WHERE_RESOLVER_04, "requires one parameter per parameterized condition, in condition order.")
         }
         var parameterIndex = 0
@@ -90,6 +92,15 @@ internal class WhereResolver(
                 ?: return fail(DiagnosticCode.WHERE_RESOLVER_06, "unknown or unsupported property '$property'.")
             val op = operators[index]
             if ('`' in column.columnName) return fail(DiagnosticCode.WHERE_RESOLVER_13, "unsupported column identifier.")
+            val value = constant(condition)
+            if (value != null) {
+                val propertyType = entity.getAllProperties().singleOrNull { it.simpleName.asString() == property }
+                    ?.type?.resolve() ?: return fail(DiagnosticCode.WHERE_RESOLVER_10, "cannot resolve property type.")
+                val literal = ConstantPredicate.literal(value, propertyType.declaration.qualifiedName?.asString(), op)
+                    ?: return fail(DiagnosticCode.WHERE_RESOLVER_15, "invalid constant for property '$property' and operator '$op'.")
+                clauses.add("`${column.columnName}` $op $literal")
+                continue
+            }
             if (parameterless(op)) {
                 clauses.add("`${column.columnName}` $op")
                 continue

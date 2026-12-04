@@ -63,3 +63,21 @@ Both factories accept an optional trailing Room builder configuration lambda. Co
 ## Native Room interoperability
 
 Keep native `@Insert`, `@Update`, `@Upsert`, `@Delete`, `@Query` and `@Transaction` from `androidx.room3` where appropriate. Do not combine a RoomKit query annotation with another query annotation on the same method. Use native queries for joins, projections and custom SQL. Validate migrations on real existing schemas before switching a shipped database to RoomKit.
+
+## Koin dependency injection
+
+With Koin Android installed in the consumer app, register the original database and DAO types. Import the generated `buildAppDatabase` function from the database package.
+
+```kotlin
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.module
+
+val databaseModule = module {
+    single<AppDatabase> {
+        buildAppDatabase(AppDatabase::class, androidContext(), "app.db")
+    }
+    single<JournalEntryDao> { get<AppDatabase>().journalEntryDao() }
+}
+```
+
+Include `databaseModule` in your application's `startKoin` configuration. Koin is optional and is not a RoomKit dependency.
